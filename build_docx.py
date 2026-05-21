@@ -1,32 +1,35 @@
 """
-Generate the 30+ page MS Word assignment on
-'Network Flow Algorithms and Max-Flow Min-Cut Theorem'.
+Generate a ~25-page MS Word assignment on
+'Spectral Graph Theory and Eigenvalue Phenomena'.
 
 Formatting:
   - Times New Roman, 12pt body, larger sizes for headings
   - Page numbers (bottom-centre)
   - Headings (Heading 1, 2, 3) navigable in Word
-  - Embedded figures
-  - Title page + Table of Contents + 10 chapters + References
+  - Embedded figures on (almost) every page
+  - Title page + Table of Contents + 12 chapters + References
+  - Clean professional theme (deep navy headings, accent rule line)
+  - No page borders
 """
 
 import os
 from docx import Document
-from docx.shared import Pt, Inches, RGBColor, Cm
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_BREAK
-from docx.enum.style import WD_STYLE_TYPE
-from docx.oxml.ns import qn, nsmap
+from docx.shared import Pt, Inches, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
 IMG_DIR = "/projects/sandbox/testing/images"
-OUTPUT = "/projects/sandbox/testing/Network_Flow_Algorithms_Assignment.docx"
+OUTPUT = "/projects/sandbox/testing/Spectral_Graph_Theory_Assignment.docx"
+
+THEME_COLOR = RGBColor(0x1F, 0x3A, 0x68)        # deep navy for headings
+ACCENT_COLOR = RGBColor(0xC9, 0xA2, 0x27)       # gold accent (used sparingly)
 
 
 # ----------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------
 def set_default_font(doc, font_name="Times New Roman", size=12):
-    """Make Times New Roman the default font for the whole document."""
     style = doc.styles["Normal"]
     style.font.name = font_name
     style.font.size = Pt(size)
@@ -40,14 +43,13 @@ def set_default_font(doc, font_name="Times New Roman", size=12):
 
 
 def configure_heading_styles(doc):
-    """Set heading sizes and colors using Times New Roman."""
-    sizes = {"Heading 1": 18, "Heading 2": 14, "Heading 3": 12, "Title": 26}
+    sizes = {"Heading 1": 18, "Heading 2": 14, "Heading 3": 12, "Title": 28}
     for name, sz in sizes.items():
         style = doc.styles[name]
         style.font.name = "Times New Roman"
         style.font.size = Pt(sz)
         style.font.bold = True
-        style.font.color.rgb = RGBColor(0x1F, 0x3A, 0x68)
+        style.font.color.rgb = THEME_COLOR
         rpr = style.element.get_or_add_rPr()
         rfonts = rpr.find(qn("w:rFonts"))
         if rfonts is None:
@@ -58,7 +60,6 @@ def configure_heading_styles(doc):
 
 
 def add_page_number(paragraph):
-    """Insert a PAGE field into a paragraph (used in footer)."""
     run = paragraph.add_run()
     fld_char1 = OxmlElement("w:fldChar")
     fld_char1.set(qn("w:fldCharType"), "begin")
@@ -75,7 +76,6 @@ def add_page_number(paragraph):
 
 
 def add_footer_page_numbers(doc):
-    """Add 'Page X' centered footer."""
     section = doc.sections[0]
     footer = section.footer
     p = footer.paragraphs[0]
@@ -120,12 +120,24 @@ def add_heading(doc, text, level=1):
             rpr.append(rfonts)
         for attr in ("ascii", "hAnsi", "cs", "eastAsia"):
             rfonts.set(qn(f"w:{attr}"), "Times New Roman")
+    # Add a thin bottom rule under H1 headings for a nice theme accent
+    if level == 1:
+        pPr = h._p.get_or_add_pPr()
+        pBdr = OxmlElement("w:pBdr")
+        bottom = OxmlElement("w:bottom")
+        bottom.set(qn("w:val"), "single")
+        bottom.set(qn("w:sz"), "8")
+        bottom.set(qn("w:space"), "4")
+        bottom.set(qn("w:color"), "C9A227")
+        pBdr.append(bottom)
+        pPr.append(pBdr)
     return h
 
 
-def add_image(doc, filename, width_inches=6.0, caption=None):
+def add_image(doc, filename, width_inches=5.8, caption=None):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(6)
     run = p.add_run()
     run.add_picture(os.path.join(IMG_DIR, filename), width=Inches(width_inches))
     if caption:
@@ -142,9 +154,9 @@ def add_bullets(doc, items):
     for item in items:
         p = doc.add_paragraph(style="List Bullet")
         p.paragraph_format.line_spacing = 1.15
-        run = p.runs[0] if p.runs else p.add_run()
-        run.text = item if not p.runs else ""
-        if not p.runs[0].text:
+        if not p.runs:
+            p.add_run(item)
+        else:
             p.runs[0].text = item
         for r in p.runs:
             r.font.name = "Times New Roman"
@@ -164,7 +176,8 @@ def add_numbered(doc, items):
             r.font.size = Pt(12)
 
 
-def add_centered(doc, text, *, bold=False, italic=False, size=12, space_after=8):
+def add_centered(doc, text, *, bold=False, italic=False, size=12,
+                 space_after=8, color=None):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(space_after)
@@ -173,11 +186,12 @@ def add_centered(doc, text, *, bold=False, italic=False, size=12, space_after=8)
     run.font.size = Pt(size)
     run.bold = bold
     run.italic = italic
+    if color is not None:
+        run.font.color.rgb = color
     return p
 
 
 def add_equation_block(doc, text):
-    """Render a math expression as centered italic text (Word-friendly)."""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(6)
@@ -186,6 +200,28 @@ def add_equation_block(doc, text):
     run.font.name = "Cambria Math"
     run.font.size = Pt(12)
     run.italic = True
+
+
+def add_horizontal_rule(doc, color="C9A227"):
+    p = doc.add_paragraph()
+    pPr = p._p.get_or_add_pPr()
+    pBdr = OxmlElement("w:pBdr")
+    bottom = OxmlElement("w:bottom")
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), "12")
+    bottom.set(qn("w:space"), "1")
+    bottom.set(qn("w:color"), color)
+    pBdr.append(bottom)
+    pPr.append(pBdr)
+
+
+def remove_page_borders(doc):
+    """Explicitly clear any page borders so the document has no border."""
+    for section in doc.sections:
+        sectPr = section._sectPr
+        # Remove existing pgBorders if present
+        for pb in sectPr.findall(qn("w:pgBorders")):
+            sectPr.remove(pb)
 
 
 # ----------------------------------------------------------------------
@@ -204,66 +240,88 @@ def build():
     set_default_font(doc, "Times New Roman", 12)
     configure_heading_styles(doc)
     add_footer_page_numbers(doc)
+    remove_page_borders(doc)
 
     # ==================================================================
-    # TITLE PAGE
+    # COVER PAGE
     # ==================================================================
-    for _ in range(4):
+    for _ in range(2):
         doc.add_paragraph()
 
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run("ASSIGNMENT")
-    r.bold = True
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(28)
-    r.font.color.rgb = RGBColor(0x1F, 0x3A, 0x68)
+    add_centered(doc, "[University / Institute Name]",
+                 bold=True, size=20, color=THEME_COLOR, space_after=4)
+    add_centered(doc, "Department of Mathematics",
+                 italic=True, size=14, space_after=14)
 
-    add_centered(doc, "on", italic=True, size=14, space_after=20)
+    add_horizontal_rule(doc)
 
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run("Network Flow Algorithms")
-    r.bold = True
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(22)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run("and the")
-    r.italic = True
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(14)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run("Max-Flow Min-Cut Theorem")
-    r.bold = True
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(22)
-
-    for _ in range(6):
+    for _ in range(2):
         doc.add_paragraph()
 
-    add_centered(doc, "Course: Discrete Mathematics", bold=True, size=14)
-    add_centered(doc, "Topic: Graph Theory — Network Flows", size=12)
+    add_centered(doc, "ASSIGNMENT", bold=True, size=24, color=THEME_COLOR)
+    add_centered(doc, "on", italic=True, size=14, space_after=14)
 
-    for _ in range(4):
+    add_centered(doc, "Spectral Graph Theory",
+                 bold=True, size=24, color=THEME_COLOR, space_after=4)
+    add_centered(doc, "and", italic=True, size=14, space_after=4)
+    add_centered(doc, "Eigenvalue Phenomena",
+                 bold=True, size=24, color=THEME_COLOR, space_after=20)
+
+    add_horizontal_rule(doc)
+
+    for _ in range(2):
         doc.add_paragraph()
 
-    add_centered(doc, "Submitted by:", bold=True, size=12)
-    add_centered(doc, "[Your Name]", size=12)
-    add_centered(doc, "Roll No: [Your Roll Number]", size=12)
-    add_centered(doc, "Class / Section: [Your Class]", size=12)
+    add_centered(doc, "Subject: Discrete Mathematics", bold=True, size=14)
+    add_centered(doc, "Class: 1st Semester", size=12)
+    add_centered(doc, "Section: ____________", size=12, space_after=14)
 
-    doc.add_paragraph()
-    add_centered(doc, "Submitted to:", bold=True, size=12)
-    add_centered(doc, "[Professor's Name]", size=12)
-    add_centered(doc, "Department of Mathematics / Computer Science", size=12)
+    # Submitted by box
+    add_centered(doc, "Submitted by", bold=True, size=12, color=THEME_COLOR)
+    add_centered(doc, "Name: ____________________________", size=12)
+    add_centered(doc, "Roll Number: ____________________", size=12, space_after=12)
 
-    doc.add_paragraph()
-    add_centered(doc, "[University / Institute Name]", italic=True, size=12)
-    add_centered(doc, "Date of Submission: ____________________", size=12)
+    add_centered(doc, "Submitted to", bold=True, size=12, color=THEME_COLOR)
+    add_centered(doc, "Prof. ____________________________", size=12)
+    add_centered(doc, "Department of Mathematics", size=12, space_after=14)
+
+    add_centered(doc, "Date of Submission: ____________________",
+                 italic=True, size=12)
+
+    page_break(doc)
+
+    # ==================================================================
+    # ABSTRACT
+    # ==================================================================
+    add_heading(doc, "Abstract", level=1)
+    add_paragraph(doc,
+        "Spectral graph theory studies the relationship between the "
+        "combinatorial structure of a graph and the eigenvalues and "
+        "eigenvectors of matrices naturally associated with the graph, "
+        "principally the adjacency matrix and the Laplacian matrix. The "
+        "central theme of the subject is that the spectrum of these "
+        "matrices encodes a remarkable amount of information about the "
+        "graph: its connectivity, its expansion properties, the speed at "
+        "which random walks mix on it, and even how it can be embedded "
+        "into Euclidean space. This assignment provides a self-contained "
+        "introduction to the area at the level of a first-semester course "
+        "in Discrete Mathematics. Beginning with the formal definitions "
+        "of graphs and matrices, it develops the adjacency and Laplacian "
+        "spectra, explains the meaning of the principal eigenvalue and "
+        "of the algebraic connectivity (Fiedler value), and then surveys "
+        "important phenomena: cospectral graphs, the Cheeger inequality, "
+        "spectral clustering, the spectral embedding of graphs, the "
+        "PageRank algorithm and the role of the spectral gap in the "
+        "convergence of random walks. Several worked numerical examples "
+        "and original figures are provided, and the report closes with a "
+        "list of references suitable for further study.")
+
+    add_paragraph(doc, "Keywords:", bold=True)
+    add_paragraph(doc,
+        "spectral graph theory, adjacency matrix, Laplacian, eigenvalue, "
+        "eigenvector, Fiedler vector, algebraic connectivity, Cheeger "
+        "inequality, spectral clustering, random walk, PageRank.",
+        italic=True)
 
     page_break(doc)
 
@@ -273,53 +331,58 @@ def build():
     add_heading(doc, "Table of Contents", level=1)
 
     toc_items = [
-        ("1.", "Introduction", "3"),
-        ("1.1", "Background and Motivation", "3"),
-        ("1.2", "Objectives of the Assignment", "4"),
-        ("1.3", "Scope and Organization", "4"),
-        ("2.", "Mathematical Preliminaries", "5"),
-        ("2.1", "Graphs and Directed Graphs", "5"),
-        ("2.2", "Weighted Graphs", "6"),
-        ("2.3", "Definitions Used Throughout", "6"),
-        ("3.", "Flow Networks: Formal Definition", "7"),
-        ("3.1", "What is a Flow Network?", "7"),
-        ("3.2", "Capacity Constraint and Flow Conservation", "8"),
-        ("3.3", "Value of a Flow", "9"),
-        ("4.", "Cuts in a Flow Network", "10"),
-        ("4.1", "Definition of an s–t Cut", "10"),
-        ("4.2", "Capacity of a Cut", "11"),
-        ("4.3", "Relation between Flow and Cut", "11"),
-        ("5.", "The Max-Flow Min-Cut Theorem", "13"),
-        ("5.1", "Statement of the Theorem", "13"),
-        ("5.2", "Three Equivalent Conditions", "13"),
-        ("5.3", "Formal Proof", "14"),
-        ("5.4", "Geometric Interpretation", "16"),
-        ("6.", "Residual Graphs and Augmenting Paths", "17"),
-        ("6.1", "Residual Capacity", "17"),
-        ("6.2", "Construction of the Residual Graph", "18"),
-        ("6.3", "Augmenting Paths", "19"),
-        ("7.", "The Ford–Fulkerson Method", "20"),
-        ("7.1", "Idea of the Algorithm", "20"),
-        ("7.2", "Pseudo-code", "21"),
-        ("7.3", "Worked Example (Step-by-Step)", "22"),
-        ("7.4", "Correctness", "24"),
-        ("7.5", "Time Complexity", "24"),
-        ("8.", "The Edmonds–Karp Algorithm", "25"),
-        ("8.1", "Why Choose Shortest Augmenting Paths?", "25"),
-        ("8.2", "BFS-Based Augmentation", "26"),
-        ("8.3", "Polynomial Bound O(V·E²)", "26"),
-        ("9.", "Other Algorithms (Brief Survey)", "27"),
-        ("9.1", "Dinic's Algorithm", "27"),
-        ("9.2", "Push–Relabel Method", "28"),
-        ("9.3", "Comparison Table", "28"),
-        ("10.", "Applications of Network Flow", "29"),
-        ("10.1", "Bipartite Matching", "29"),
-        ("10.2", "Project Selection / Image Segmentation", "30"),
-        ("10.3", "Transportation and Logistics", "30"),
-        ("10.4", "Computer Networks and the Internet", "31"),
-        ("11.", "Solved Numerical Problems", "32"),
-        ("12.", "Conclusion", "34"),
-        ("13.", "References", "35"),
+        ("1.",   "Introduction",                                      "4"),
+        ("1.1",  "What is Spectral Graph Theory?",                    "4"),
+        ("1.2",  "Why Study the Spectrum of a Graph?",                "4"),
+        ("1.3",  "Objectives and Organization",                       "5"),
+        ("2.",   "Mathematical Preliminaries",                        "6"),
+        ("2.1",  "Graphs and Notation",                               "6"),
+        ("2.2",  "Symmetric Matrices and Real Eigenvalues",           "6"),
+        ("2.3",  "The Spectral Theorem (Statement)",                  "7"),
+        ("3.",   "Matrices Associated with a Graph",                  "8"),
+        ("3.1",  "The Adjacency Matrix A(G)",                         "8"),
+        ("3.2",  "The Degree Matrix D(G)",                            "9"),
+        ("3.3",  "The Combinatorial Laplacian L(G)",                  "9"),
+        ("3.4",  "The Normalized Laplacian",                          "10"),
+        ("4.",   "The Spectrum of a Graph",                           "11"),
+        ("4.1",  "Definition of the Spectrum",                        "11"),
+        ("4.2",  "A Worked Example",                                  "11"),
+        ("4.3",  "Basic Properties of the Adjacency Spectrum",        "12"),
+        ("5.",   "Special Graphs and their Spectra",                  "13"),
+        ("5.1",  "Path Graphs Pn",                                    "13"),
+        ("5.2",  "Cycle Graphs Cn",                                   "14"),
+        ("5.3",  "Complete Graphs Kn",                                "14"),
+        ("5.4",  "Bipartite Graphs",                                  "15"),
+        ("6.",   "The Largest Eigenvalue and Perron–Frobenius",       "16"),
+        ("6.1",  "Spectral Radius",                                   "16"),
+        ("6.2",  "Perron–Frobenius for Connected Graphs",             "16"),
+        ("6.3",  "Bounds on the Largest Eigenvalue",                  "17"),
+        ("7.",   "The Laplacian Spectrum and Connectivity",           "18"),
+        ("7.1",  "Why Zero is Always an Eigenvalue",                  "18"),
+        ("7.2",  "Multiplicity of Zero = Number of Components",       "18"),
+        ("7.3",  "Algebraic Connectivity (Fiedler Value)",            "19"),
+        ("8.",   "Cheeger's Inequality",                              "20"),
+        ("8.1",  "The Cheeger Constant h(G)",                         "20"),
+        ("8.2",  "Statement of Cheeger's Inequality",                 "20"),
+        ("8.3",  "Sketch of the Proof",                               "21"),
+        ("9.",   "Spectral Clustering and the Fiedler Vector",        "22"),
+        ("9.1",  "From Eigenvectors to Partitions",                   "22"),
+        ("9.2",  "The Spectral Bisection Algorithm",                  "22"),
+        ("9.3",  "Worked Example",                                    "23"),
+        ("10.",  "Cospectral Graphs and the Isospectral Problem",     "24"),
+        ("10.1", "Are Graphs Determined by their Spectrum?",          "24"),
+        ("10.2", "Famous Cospectral Pairs",                           "24"),
+        ("11.",  "Random Walks, Mixing and the Spectral Gap",         "25"),
+        ("11.1", "The Transition Matrix",                             "25"),
+        ("11.2", "Convergence to the Stationary Distribution",        "25"),
+        ("11.3", "Expander Graphs",                                   "26"),
+        ("12.",  "Applications and Real-World Phenomena",             "27"),
+        ("12.1", "PageRank as a Spectral Computation",                "27"),
+        ("12.2", "Vibration Modes and Network Dynamics",              "28"),
+        ("12.3", "Image Segmentation and Clustering in ML",           "28"),
+        ("12.4", "Chemistry: Hückel Molecular Orbitals",              "29"),
+        ("13.",  "Conclusion",                                        "30"),
+        ("14.",  "References",                                        "31"),
     ]
 
     table = doc.add_table(rows=0, cols=3)
@@ -335,7 +398,6 @@ def build():
                 for run in para.runs:
                     run.font.name = "Times New Roman"
                     run.font.size = Pt(12)
-        # Page number right-aligned
         row[2].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
     page_break(doc)
@@ -345,953 +407,1029 @@ def build():
     # ==================================================================
     add_heading(doc, "1. Introduction", level=1)
 
-    add_heading(doc, "1.1 Background and Motivation", level=2)
+    add_heading(doc, "1.1 What is Spectral Graph Theory?", level=2)
     add_paragraph(doc,
-        "In our everyday life we constantly deal with networks that carry "
-        "something from one place to another. Water flows through pipelines "
-        "from a treatment plant to a city; electricity moves from generators "
-        "to households across high-voltage transmission lines; data packets "
-        "are routed through the Internet from a server to a client; "
-        "passengers travel from origin to destination along railway and road "
-        "networks. In every such situation an engineer or a planner has to "
-        "answer the same kind of question: given limited capacities on the "
-        "links of a network, what is the maximum amount of material we can "
-        "send from one designated point to another in a given unit of time?")
+        "Spectral graph theory is the branch of discrete mathematics that "
+        "studies graphs by means of the eigenvalues and eigenvectors of "
+        "matrices that we attach to them. The most important of these "
+        "matrices are the adjacency matrix, which records which vertices "
+        "are joined by an edge, and the Laplacian matrix, which can be "
+        "thought of as a discrete analogue of the differential operator "
+        "that governs vibrations and heat flow on a continuous medium. "
+        "By turning a combinatorial object — a finite collection of "
+        "vertices and edges — into an object of linear algebra, the "
+        "subject allows us to bring the powerful machinery of matrix "
+        "theory to bear on questions that are otherwise purely "
+        "combinatorial.")
     add_paragraph(doc,
-        "This very natural question is the central concern of the theory of "
-        "Network Flows. The mathematical model that captures it — a directed "
-        "graph in which every edge has an associated non-negative capacity, "
-        "together with two distinguished vertices called the source and the "
-        "sink — was introduced in the mid-1950s by L. R. Ford Jr. and D. R. "
-        "Fulkerson while studying the routing of military supplies in the "
-        "Soviet rail network. Their pioneering work led to two cornerstones "
-        "of modern combinatorial optimization: the Ford–Fulkerson method for "
-        "computing maximum flows and the celebrated Max-Flow Min-Cut "
-        "Theorem, which establishes a remarkable duality between the "
-        "maximum amount of flow we can send and the minimum total capacity "
-        "we must remove in order to disconnect the source from the sink.")
-    add_paragraph(doc,
-        "Beyond its original transportation context, network-flow theory "
-        "has become a unifying language for an enormous variety of problems "
-        "in operations research, computer science, electrical engineering, "
-        "biology and economics. Bipartite matching, project selection, "
-        "image segmentation, baseball-elimination problems, airline "
-        "scheduling, scheduling on parallel machines, and many problems in "
-        "social-network analysis can all be reduced to a maximum-flow "
-        "computation. This wide applicability is precisely what makes the "
-        "topic such a fertile area of study within Discrete Mathematics.")
+        "The collection of eigenvalues of one of these matrices is called "
+        "the spectrum of the graph. The basic philosophy of the theory "
+        "may be summarized in a single slogan: the spectrum of a graph "
+        "encodes a great deal of information about the graph itself. To "
+        "the trained eye, the eigenvalues reveal whether the graph is "
+        "connected, how many connected components it has, how easily one "
+        "can split it into roughly equal pieces, how fast a random walk "
+        "on it converges to its long-run distribution, and how "
+        "the graph can be drawn in the plane or in higher-dimensional "
+        "space.")
 
-    add_heading(doc, "1.2 Objectives of the Assignment", level=2)
-    add_paragraph(doc, "The principal objectives of the present assignment are the following:")
+    add_heading(doc, "1.2 Why Study the Spectrum of a Graph?", level=2)
+    add_paragraph(doc,
+        "There are at least four good reasons for a first-semester "
+        "student of discrete mathematics to be interested in the "
+        "spectrum of a graph.")
     add_bullets(doc, [
-        "To present a self-contained, rigorous treatment of flow networks "
-        "starting from the basic definitions of directed graphs.",
-        "To formally state and prove the Max-Flow Min-Cut Theorem, "
-        "highlighting its three equivalent forms.",
-        "To describe the Ford–Fulkerson method together with the residual "
-        "graph technique that lies at its heart.",
-        "To present the Edmonds–Karp refinement and its polynomial running "
-        "time, and to outline more advanced algorithms such as Dinic's "
-        "algorithm and the push–relabel approach.",
-        "To illustrate every important concept through fully worked "
-        "numerical examples and clear graphical figures.",
-        "To survey real-world and combinatorial applications, "
-        "demonstrating the practical reach of the theory.",
+        "Connectivity and structure: the second smallest eigenvalue of "
+        "the Laplacian, known as the algebraic connectivity, measures "
+        "how well-connected the graph is.",
+        "Algorithms: spectral methods underlie modern graph-clustering "
+        "algorithms, image-segmentation techniques in computer vision, "
+        "and the PageRank algorithm that powers the early web search.",
+        "Approximation and bounds: spectral inequalities such as "
+        "Cheeger's inequality provide tight bounds on combinatorial "
+        "quantities (cuts, expansion, chromatic number) that are "
+        "otherwise NP-hard to compute exactly.",
+        "Mathematical beauty: spectral graph theory unites linear "
+        "algebra, combinatorics, probability and geometry in a single "
+        "language; many of its proofs are short and elegant.",
     ])
 
-    add_heading(doc, "1.3 Scope and Organization", level=2)
+    add_image(doc, "fig1_running_example.png", width_inches=5.6,
+              caption="Figure 1.1 — A simple undirected graph G that we shall use "
+                      "as a running example throughout the report.")
+
+    add_heading(doc, "1.3 Objectives and Organization", level=2)
     add_paragraph(doc,
-        "The remainder of this report is organized as follows. Chapter 2 "
-        "reviews the graph-theoretic preliminaries. Chapter 3 introduces "
-        "flow networks formally, while Chapter 4 develops the notion of an "
-        "s–t cut. Chapter 5 is the heart of the theoretical part: it gives "
-        "a complete proof of the Max-Flow Min-Cut Theorem. Chapter 6 "
-        "explains residual graphs and augmenting paths, which are the main "
-        "algorithmic devices. Chapter 7 presents the Ford–Fulkerson method "
-        "with a detailed worked example. Chapter 8 discusses the "
-        "Edmonds–Karp refinement, and Chapter 9 surveys Dinic's algorithm "
-        "and the push–relabel method. Chapter 10 is dedicated to "
-        "applications. Chapter 11 collects further solved numerical "
-        "problems, after which Chapter 12 concludes the report and Chapter "
-        "13 lists the references consulted.")
+        "This assignment has four principal objectives. First, to "
+        "introduce, with full definitions, the matrices that the theory "
+        "is built upon. Second, to compute and interpret the spectrum "
+        "for a number of small but instructive graphs. Third, to state "
+        "and explain the central theorems of the subject — including "
+        "the Spectral Theorem, the Perron–Frobenius theorem, and "
+        "Cheeger's inequality — at a level accessible to a "
+        "first-semester student. Fourth, to point out the surprising "
+        "appearance of these ideas in real-world applications such as "
+        "search engines, machine learning, network science and "
+        "chemistry.")
+    add_paragraph(doc,
+        "The report is organized as follows. Chapter 2 reviews the "
+        "linear-algebra prerequisites. Chapter 3 introduces the "
+        "matrices we associate with a graph. Chapters 4 and 5 develop "
+        "the spectrum and compute it for the most common families of "
+        "graphs. Chapters 6 and 7 study respectively the largest and "
+        "the smallest eigenvalues, and explain the role of the Fiedler "
+        "value as a measure of connectivity. Chapter 8 presents "
+        "Cheeger's inequality, while Chapter 9 turns it into the "
+        "spectral-clustering algorithm. Chapter 10 discusses the "
+        "famous question of whether a graph is determined by its "
+        "spectrum. Chapter 11 explores random walks and mixing, "
+        "Chapter 12 collects applications, and Chapter 13 concludes. "
+        "Chapter 14 lists the references consulted in the preparation "
+        "of this assignment.")
 
     page_break(doc)
 
     # ==================================================================
-    # 2. MATHEMATICAL PRELIMINARIES
+    # 2. PRELIMINARIES
     # ==================================================================
     add_heading(doc, "2. Mathematical Preliminaries", level=1)
 
-    add_heading(doc, "2.1 Graphs and Directed Graphs", level=2)
+    add_heading(doc, "2.1 Graphs and Notation", level=2)
     add_paragraph(doc,
-        "A graph G = (V, E) is an ordered pair consisting of a finite set V "
-        "of vertices (or nodes) and a set E of unordered pairs of distinct "
-        "vertices called edges. When the edges are ordered pairs the graph "
-        "is said to be a directed graph (or digraph), and the edges are "
-        "then usually called arcs. Throughout this assignment we shall be "
-        "almost exclusively concerned with directed graphs because the "
-        "natural mental picture of a flow — water moving along a pipe in a "
-        "fixed direction — is inherently directional.")
+        "A graph G = (V, E) consists of a finite vertex set V together "
+        "with an edge set E, which is a collection of unordered pairs of "
+        "distinct vertices. Throughout this report all graphs are assumed "
+        "to be simple — that is, undirected, with no self-loops and no "
+        "multiple edges — unless we explicitly say otherwise. We write "
+        "n = |V| for the number of vertices and m = |E| for the number "
+        "of edges. Two vertices u and v are said to be adjacent (denoted "
+        "u ~ v) if {u, v} is an edge of G. The degree of a vertex v, "
+        "written deg(v), is the number of edges incident to v.")
     add_paragraph(doc,
-        "Formally, given a digraph G = (V, E) and an arc (u, v) ∈ E, we "
-        "say that u is the tail and v is the head of the arc. We write "
-        "u → v to indicate that there is an arc from u to v. The number of "
-        "arcs leaving a vertex v is its out-degree, denoted deg⁺(v); the "
-        "number of arcs entering it is its in-degree, deg⁻(v). A path "
-        "from u to v is a sequence of distinct vertices "
-        "u = v₀, v₁, …, vₖ = v with (vᵢ, vᵢ₊₁) ∈ E for every 0 ≤ i < k. "
-        "A graph is said to be strongly connected if there is a directed "
-        "path from any vertex to any other vertex.")
+        "We label the vertices of G with the integers 1, 2, …, n, so "
+        "that we may speak of the i-th vertex without ambiguity. The "
+        "neighbourhood of v is the set N(v) = {u ∈ V : u ~ v}. A "
+        "graph is connected when there is a path between any two of its "
+        "vertices; otherwise it splits into connected components. The "
+        "small example used as our running illustration is shown in "
+        "Figure 1.1 and consists of n = 6 vertices and m = 8 edges.")
 
-    add_heading(doc, "2.2 Weighted Graphs", level=2)
+    add_heading(doc, "2.2 Symmetric Matrices and Real Eigenvalues", level=2)
     add_paragraph(doc,
-        "When we attach a real number to every arc of a digraph we obtain "
-        "a weighted graph. The number assigned to an arc may have many "
-        "different physical meanings depending on the application: a cost, "
-        "a length, a duration, or — and this is the case we will care "
-        "about — a capacity. A capacity is always assumed to be a "
-        "non-negative real number, and intuitively it measures the maximum "
-        "amount of stuff that can be pushed along the arc per unit of time.")
+        "Let M be an n × n real matrix. A scalar λ ∈ ℂ is called an "
+        "eigenvalue of M if there exists a non-zero vector x ∈ ℂⁿ, "
+        "called an eigenvector, such that M x = λ x. The set of all "
+        "eigenvalues of M (counted with multiplicity) is the spectrum "
+        "of M, denoted Spec(M).")
     add_paragraph(doc,
-        "We shall denote the capacity of an arc (u, v) by c(u, v). By "
-        "convention we extend the function c to the whole of V × V by "
-        "setting c(u, v) = 0 whenever there is no arc from u to v. This "
-        "uniform definition keeps later formulas tidy.")
-
-    add_heading(doc, "2.3 Definitions Used Throughout", level=2)
-    add_paragraph(doc,
-        "For convenience we collect here the symbols and conventions we "
-        "shall use repeatedly in the chapters that follow:")
-    add_bullets(doc, [
-        "G = (V, E) — the underlying directed graph, |V| = n, |E| = m.",
-        "s — the source vertex; t — the sink (terminal) vertex; s ≠ t.",
-        "c(u, v) — capacity of the arc (u, v); c(u, v) ≥ 0.",
-        "f(u, v) — flow assigned to the arc (u, v); 0 ≤ f(u, v) ≤ c(u, v).",
-        "|f| — value of the flow f, defined as the net flow leaving s.",
-        "(S, T) — an s–t cut, where S, T is a partition of V with s ∈ S, t ∈ T.",
-        "c(S, T) — capacity of the cut (S, T).",
-        "Gf — residual graph induced by the flow f.",
-        "cf(u, v) — residual capacity of the arc (u, v) in Gf.",
-    ])
-    add_paragraph(doc,
-        "Throughout, n and m will refer to the number of vertices and arcs, "
-        "respectively. All capacities are assumed to be non-negative "
-        "rationals (or integers) so that the algorithms we describe "
-        "terminate in finite time.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 3. FLOW NETWORKS
-    # ==================================================================
-    add_heading(doc, "3. Flow Networks: Formal Definition", level=1)
-
-    add_heading(doc, "3.1 What is a Flow Network?", level=2)
-    add_paragraph(doc,
-        "A flow network is a 4-tuple N = (G, c, s, t) where")
-    add_bullets(doc, [
-        "G = (V, E) is a finite directed graph,",
-        "c : E → ℝ⁺ is a non-negative capacity function,",
-        "s ∈ V is the source vertex (with no required incoming arcs), and",
-        "t ∈ V is the sink vertex (with no required outgoing arcs).",
-    ])
-    add_paragraph(doc,
-        "Intuitively, you should think of the network as a system of "
-        "pipes; the source s is a tap at which fluid enters, the sink t is "
-        "the drain at which the fluid leaves, and every arc (u, v) is a "
-        "pipe of fixed capacity c(u, v) along which fluid is allowed to "
-        "flow only in the direction u → v. Figure 1.1 shows a typical "
-        "flow network.")
-
-    add_image(doc, "fig1_basic_network.png", width_inches=6.0,
-              caption="Figure 1.1 — A flow network with source s and sink t. "
-                      "Edge labels indicate capacities.")
-
-    add_paragraph(doc,
-        "Notice that in the figure every edge has a single number attached "
-        "to it: this is its capacity. No flow has yet been chosen — we are "
-        "merely specifying the structure of the network and the upper "
-        "bounds on what each pipe can carry.")
-
-    add_heading(doc, "3.2 Capacity Constraint and Flow Conservation", level=2)
-    add_paragraph(doc,
-        "A flow on the network N is a function f : E → ℝ that satisfies "
-        "two natural conditions, known respectively as the capacity "
-        "constraint and the flow-conservation (or balance) law.")
-    add_paragraph(doc, "Capacity constraint:", bold=True)
-    add_equation_block(doc, "0 ≤ f(u, v) ≤ c(u, v),    for every arc (u, v) ∈ E.")
-    add_paragraph(doc,
-        "This says simply that we cannot push more material along a pipe "
-        "than the pipe is able to handle, and that we are not allowed to "
-        "push a negative amount.")
-    add_paragraph(doc, "Flow conservation:", bold=True)
-    add_equation_block(doc,
-        "Σ f(v, u)  =  Σ f(u, w),   for every vertex u ∈ V \\ {s, t}.")
-    add_paragraph(doc,
-        "In words: at every vertex other than s and t, the total amount "
-        "of material entering the vertex must equal the total amount of "
-        "material leaving it. This is exactly Kirchhoff's current law for "
-        "electrical circuits applied to our directed graph.")
-
-    add_image(doc, "fig2_feasible_flow.png", width_inches=6.0,
-              caption="Figure 2.1 — A feasible flow on the network of Figure 1.1. "
-                      "Each label has the form flow / capacity. The value of the "
-                      "flow shown is |f| = 12.")
-
-    add_heading(doc, "3.3 Value of a Flow", level=2)
-    add_paragraph(doc,
-        "The quantity we ultimately want to maximize is the value |f| of "
-        "the flow, which measures the net amount of material the source s "
-        "succeeds in pushing into the rest of the network:")
-    add_equation_block(doc,
-        "|f|  =  Σ f(s, v)  −  Σ f(v, s),   over all v ∈ V.")
-    add_paragraph(doc,
-        "Because of the conservation law, the value of the flow can "
-        "equivalently be measured at the sink:")
-    add_equation_block(doc,
-        "|f|  =  Σ f(v, t)  −  Σ f(t, v),   over all v ∈ V.")
-    add_paragraph(doc,
-        "The Maximum-Flow Problem can now be stated in a single line:")
-    add_paragraph(doc,
-        "    Given a flow network N, find a flow f* on N for which the "
-        "value |f*| is as large as possible.", italic=True)
-
-    page_break(doc)
-
-    # ==================================================================
-    # 4. CUTS
-    # ==================================================================
-    add_heading(doc, "4. Cuts in a Flow Network", level=1)
-
-    add_heading(doc, "4.1 Definition of an s–t Cut", level=2)
-    add_paragraph(doc,
-        "An s–t cut of the flow network N = (G, c, s, t) is an ordered "
-        "partition (S, T) of the vertex set V such that")
-    add_bullets(doc, [
-        "S ∪ T = V and S ∩ T = ∅,",
-        "s ∈ S and t ∈ T.",
-    ])
-    add_paragraph(doc,
-        "Geometrically you can imagine drawing a closed curve in the plane "
-        "that separates s from t; every vertex falls on exactly one side "
-        "of the curve, and the arcs that the curve crosses constitute the "
-        "cut. Notice that we are interested only in the arcs that cross "
-        "the cut from S to T; arcs that cross from T to S are not counted "
-        "in the capacity, although they do appear in the conservation "
-        "relations.")
-
-    add_heading(doc, "4.2 Capacity of a Cut", level=2)
-    add_paragraph(doc, "The capacity of an s–t cut (S, T) is the sum of the capacities of the arcs that go from S to T:")
-    add_equation_block(doc, "c(S, T)  =  Σ c(u, v),   over all u ∈ S, v ∈ T with (u, v) ∈ E.")
-    add_paragraph(doc,
-        "Among all s–t cuts of a given network, the one whose capacity is "
-        "smallest is called a minimum cut. Computing a minimum cut is "
-        "interesting in itself: in a communication network, for instance, "
-        "the minimum cut tells us how many channels an adversary must take "
-        "down in order to disconnect a sender from a receiver.")
-
-    add_image(doc, "fig5_min_cut.png", width_inches=6.0,
-              caption="Figure 5.1 — An s–t cut of the network. The set S = {s, a, b} "
-                      "is shaded blue and T = {c, d, t} is shaded red. The cut consists "
-                      "of the three red arcs and has capacity 5 + 7 + 10 = 22.")
-
-    add_heading(doc, "4.3 Relation between Flow and Cut", level=2)
-    add_paragraph(doc, "The following two lemmas form the foundation on which the Max-Flow Min-Cut Theorem rests.")
-    add_paragraph(doc, "Lemma 4.1 (Flow across a cut).", bold=True)
-    add_paragraph(doc,
-        "Let f be any flow on N and (S, T) any s–t cut. Then the value of "
-        "f equals the net flow across the cut:")
-    add_equation_block(doc, "|f|  =  Σ f(u, v)  −  Σ f(v, u),   u ∈ S, v ∈ T.")
-    add_paragraph(doc, "Proof.", italic=True)
-    add_paragraph(doc,
-        "Starting from the definition of |f| at the source s and using "
-        "flow-conservation at every other vertex of S, we add the balance "
-        "equations for all vertices in S \\ {s}. The internal arcs of S "
-        "are counted once positively and once negatively, hence cancel; "
-        "what remains is precisely the right-hand side above. ∎")
-    add_paragraph(doc, "Lemma 4.2 (Weak duality).", bold=True)
-    add_paragraph(doc, "For every flow f and every s–t cut (S, T) we have")
-    add_equation_block(doc, "|f|  ≤  c(S, T).")
-    add_paragraph(doc, "Proof.", italic=True)
-    add_paragraph(doc,
-        "By Lemma 4.1, |f| equals the net flow across (S, T). Since each "
-        "term f(u, v) with u ∈ S, v ∈ T is bounded above by c(u, v), and "
-        "each term f(v, u) (u ∈ S, v ∈ T) is non-negative, we obtain")
-    add_equation_block(doc,
-        "|f|  =  Σ f(u, v) − Σ f(v, u)  ≤  Σ c(u, v)  =  c(S, T). ∎")
-    add_paragraph(doc,
-        "Lemma 4.2 is sometimes called the Weak Max-Flow Min-Cut "
-        "Inequality. It tells us that the value of any flow is bounded "
-        "above by the capacity of any cut, and in particular by the "
-        "capacity of a minimum cut. The Max-Flow Min-Cut Theorem, proved "
-        "in the next chapter, asserts that the inequality can always be "
-        "made tight: equality is attained by some flow and some cut.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 5. MAX-FLOW MIN-CUT THEOREM
-    # ==================================================================
-    add_heading(doc, "5. The Max-Flow Min-Cut Theorem", level=1)
-
-    add_heading(doc, "5.1 Statement of the Theorem", level=2)
-    add_paragraph(doc, "Theorem 5.1 (Max-Flow Min-Cut, Ford & Fulkerson 1956).", bold=True)
-    add_paragraph(doc,
-        "In every flow network N = (G, c, s, t), the maximum value of any "
-        "s–t flow is equal to the minimum capacity of any s–t cut:")
-    add_equation_block(doc, "max  |f|   =   min  c(S, T).")
-    add_paragraph(doc,
-        "Equivalently, there exists a flow f* and a cut (S*, T*) such that")
-    add_equation_block(doc, "|f*|  =  c(S*, T*).")
-
-    add_heading(doc, "5.2 Three Equivalent Conditions", level=2)
-    add_paragraph(doc,
-        "The proof of the theorem usually proceeds by showing the "
-        "equivalence of three statements about a flow f. This pattern of "
-        "argument is so important that we record it explicitly.")
-    add_paragraph(doc, "Theorem 5.2 (Equivalence theorem).", bold=True)
-    add_paragraph(doc, "For every flow f the following three statements are equivalent:")
+        "All matrices that arise in this report — the adjacency matrix "
+        "of an undirected graph, the degree matrix and the (combinatorial "
+        "or normalized) Laplacian — are real symmetric matrices, that "
+        "is, they satisfy M = Mᵀ. This single property has profound "
+        "consequences which we now record.")
+    add_paragraph(doc, "Three crucial facts about real symmetric matrices:",
+                  bold=True)
     add_numbered(doc, [
-        "f is a maximum flow.",
-        "There is no augmenting path in the residual graph Gf.",
-        "There exists an s–t cut (S, T) with |f| = c(S, T).",
+        "All eigenvalues of M are real numbers.",
+        "Eigenvectors corresponding to distinct eigenvalues are "
+        "orthogonal to each other.",
+        "M can be diagonalized by an orthogonal matrix; equivalently, "
+        "ℝⁿ admits an orthonormal basis consisting of eigenvectors of M.",
     ])
-    add_paragraph(doc,
-        "Once Theorem 5.2 is established, the Max-Flow Min-Cut Theorem "
-        "follows immediately: condition (3) provides a cut whose capacity "
-        "matches the maximum flow, so weak duality (Lemma 4.2) is tight.")
 
-    add_heading(doc, "5.3 Formal Proof", level=2)
-    add_paragraph(doc, "Proof of Theorem 5.2.", italic=True)
+    add_heading(doc, "2.3 The Spectral Theorem (Statement)", level=2)
+    add_paragraph(doc, "Theorem 2.1 (Spectral Theorem for real symmetric matrices).",
+                  bold=True)
     add_paragraph(doc,
-        "We show the implications (1) ⇒ (2), (2) ⇒ (3), and (3) ⇒ (1) in turn.")
-
-    add_paragraph(doc, "(1) ⇒ (2):", bold=True)
+        "Let M be a real symmetric n × n matrix. Then there exist real "
+        "numbers λ₁ ≥ λ₂ ≥ ⋯ ≥ λₙ and an orthonormal basis "
+        "{u₁, u₂, …, uₙ} of ℝⁿ such that")
+    add_equation_block(doc,
+        "M  =  Σ  λᵢ · uᵢ uᵢᵀ,    i = 1, …, n.")
     add_paragraph(doc,
-        "Suppose that f is a maximum flow. We argue by contraposition: "
-        "assume that there is an augmenting path P from s to t in Gf with "
-        "bottleneck residual capacity δ > 0. Increasing the flow along P "
-        "by δ produces a new feasible flow f' with |f'| = |f| + δ > |f|, "
-        "contradicting the maximality of f. Hence no augmenting path can "
-        "exist in Gf.")
-
-    add_paragraph(doc, "(2) ⇒ (3):", bold=True)
+        "Equivalently, if U is the orthogonal matrix whose i-th column "
+        "is uᵢ and Λ is the diagonal matrix with entries λ₁, …, λₙ, "
+        "then M = U Λ Uᵀ.")
     add_paragraph(doc,
-        "Assume the residual graph Gf contains no augmenting path from s "
-        "to t. Define")
-    add_equation_block(doc, "S  =  { v ∈ V : there is a path from s to v in Gf },")
-    add_equation_block(doc, "T  =  V \\ S.")
-    add_paragraph(doc,
-        "Clearly s ∈ S, and because there is no augmenting path, t ∉ S, "
-        "so t ∈ T. Thus (S, T) is a valid s–t cut. Now consider any arc "
-        "(u, v) ∈ E with u ∈ S and v ∈ T. If f(u, v) < c(u, v) then the "
-        "forward residual capacity cf(u, v) = c(u, v) − f(u, v) > 0 would "
-        "make v reachable from s in Gf, contradicting v ∈ T; so we must "
-        "have f(u, v) = c(u, v). Symmetrically, for any arc (v, u) ∈ E "
-        "with u ∈ S, v ∈ T, the backward residual capacity is f(v, u). "
-        "Reachability of u from s and absence of an arc to T in Gf force "
-        "f(v, u) = 0.")
-    add_paragraph(doc, "Therefore the flow across the cut equals")
-    add_equation_block(doc, "Σ f(u, v) − Σ f(v, u)  =  Σ c(u, v)  =  c(S, T),")
-    add_paragraph(doc,
-        "and by Lemma 4.1 this quantity is exactly |f|. We conclude that "
-        "|f| = c(S, T), proving (3).")
-
-    add_paragraph(doc, "(3) ⇒ (1):", bold=True)
-    add_paragraph(doc,
-        "Suppose there exists a cut (S, T) with |f| = c(S, T). For every "
-        "feasible flow g we have, by weak duality (Lemma 4.2),")
-    add_equation_block(doc, "|g|  ≤  c(S, T)  =  |f|,")
-    add_paragraph(doc,
-        "so f is a maximum flow. This completes the cycle of "
-        "implications and proves Theorem 5.2, and with it the Max-Flow "
-        "Min-Cut Theorem 5.1. ∎")
-
-    add_heading(doc, "5.4 Geometric Interpretation", level=2)
-    add_paragraph(doc,
-        "The Max-Flow Min-Cut Theorem can be regarded as a special case "
-        "of the Linear-Programming Duality Theorem. The maximum-flow "
-        "problem can be written as a linear program whose variables are "
-        "the per-arc flows; its dual is a linear program whose feasible "
-        "solutions correspond exactly to s–t cuts. The strong-duality "
-        "theorem of linear programming then asserts that the two optimal "
-        "values must coincide, recovering Theorem 5.1.")
-    add_paragraph(doc,
-        "From a more concrete point of view, the theorem says that the "
-        "amount of material a network can transport is precisely limited "
-        "by its narrowest part: every flow is throttled by the smallest "
-        "bundle of arcs that, taken together, sever the source from the "
-        "sink. In a transportation network the minimum cut is sometimes "
-        "called the bottleneck of the system; in a reliability context it "
-        "represents the most vulnerable set of links to attack.")
+        "The Spectral Theorem is the lens through which we shall view "
+        "every graph in this report. Once we associate a symmetric "
+        "matrix with a graph, the theorem tells us that the matrix can "
+        "be completely understood through n real numbers (its "
+        "eigenvalues) and n mutually orthogonal directions in space "
+        "(its eigenvectors). The challenge — and the beauty — of "
+        "spectral graph theory is to interpret these numbers and "
+        "directions in graph-theoretic terms.")
 
     page_break(doc)
 
     # ==================================================================
-    # 6. RESIDUAL GRAPHS AND AUGMENTING PATHS
+    # 3. MATRICES ASSOCIATED WITH A GRAPH
     # ==================================================================
-    add_heading(doc, "6. Residual Graphs and Augmenting Paths", level=1)
+    add_heading(doc, "3. Matrices Associated with a Graph", level=1)
 
-    add_heading(doc, "6.1 Residual Capacity", level=2)
+    add_heading(doc, "3.1 The Adjacency Matrix A(G)", level=2)
     add_paragraph(doc,
-        "Given a flow f on a network N, the residual capacity of the "
-        "ordered pair (u, v) measures by how much we can still increase "
-        "the flow from u to v without violating any constraint. There are "
-        "two contributions:")
+        "Given a simple undirected graph G with vertex set "
+        "V = {v₁, …, vₙ}, the adjacency matrix A(G) is the n × n matrix "
+        "whose (i, j) entry is 1 if vᵢ ~ vⱼ and 0 otherwise. By the "
+        "convention that no vertex is adjacent to itself, the diagonal "
+        "of A(G) consists entirely of zeros, and because the graph is "
+        "undirected the matrix is symmetric: A(G)ᵀ = A(G).")
+    add_paragraph(doc,
+        "For the running example of Figure 1.1, the adjacency matrix is")
+    add_equation_block(doc,
+        "A(G) = [[0,1,1,0,0,0], [1,0,1,1,0,0], [1,1,0,1,0,1], "
+        "[0,1,1,0,1,0], [0,0,0,1,0,1], [0,0,1,0,1,0]].")
+    add_paragraph(doc,
+        "A heatmap visualization of this 6 × 6 matrix is shown in "
+        "Figure 2.1; dark cells correspond to ones (edges) and light "
+        "cells to zeros (non-edges). Even at a glance the matrix "
+        "betrays its symmetry and zero diagonal.")
+
+    add_image(doc, "fig2_adjacency_heatmap.png", width_inches=5.0,
+              caption="Figure 2.1 — Heatmap of the adjacency matrix of the running "
+                      "example. The matrix is symmetric and has zero diagonal.")
+
+    add_paragraph(doc,
+        "An important consequence of the definition is the following "
+        "combinatorial identity: the (i, j)-entry of the matrix "
+        "power Aᵏ counts the number of walks of length exactly k from "
+        "vᵢ to vⱼ. In particular the trace of A² equals 2m (twice the "
+        "number of edges) and the trace of A³ equals six times the "
+        "number of triangles in G.")
+
+    add_heading(doc, "3.2 The Degree Matrix D(G)", level=2)
+    add_paragraph(doc,
+        "The degree matrix D(G) is the diagonal n × n matrix whose "
+        "(i, i)-entry is the degree of vᵢ. All off-diagonal entries are "
+        "zero. The degree matrix is the simplest possible matrix "
+        "associated with a graph; on its own it carries little "
+        "structural information beyond the degree sequence, but "
+        "combined with the adjacency matrix it gives birth to the most "
+        "important object of the subject: the Laplacian.")
+
+    add_heading(doc, "3.3 The Combinatorial Laplacian L(G)", level=2)
+    add_paragraph(doc, "The combinatorial Laplacian of G is")
+    add_equation_block(doc, "L(G)  =  D(G)  −  A(G).")
+    add_paragraph(doc,
+        "Concretely, L(G) is the n × n matrix whose (i, i)-entry is "
+        "deg(vᵢ), whose (i, j)-entry equals −1 when vᵢ ~ vⱼ, and is "
+        "zero otherwise. Like A, the matrix L is real and symmetric.")
+    add_paragraph(doc,
+        "Two further properties make the Laplacian especially "
+        "important. First, every row sum of L is zero: the constant "
+        "vector 1 = (1, 1, …, 1)ᵀ always lies in the kernel of L, and "
+        "0 is therefore always an eigenvalue. Second, L is positive "
+        "semidefinite. To see this, observe the identity")
+    add_equation_block(doc,
+        "xᵀ L x  =  Σ (xᵢ − xⱼ)² ,    summed over edges {i, j} ∈ E.")
+    add_paragraph(doc,
+        "The right-hand side is a sum of squares and is therefore "
+        "non-negative for every x ∈ ℝⁿ. In particular every eigenvalue "
+        "of L is non-negative, and the smallest eigenvalue is exactly "
+        "zero. We shall make heavy use of these two properties in the "
+        "chapters that follow.")
+
+    add_image(doc, "fig3_degree_and_laplacian.png", width_inches=6.2,
+              caption="Figure 3.1 — Side-by-side heatmaps of the degree matrix "
+                      "D(G) and the combinatorial Laplacian L(G) = D(G) − A(G) "
+                      "for the running example.")
+
+    add_heading(doc, "3.4 The Normalized Laplacian", level=2)
+    add_paragraph(doc,
+        "When the graph has vertices of widely differing degrees it is "
+        "often more convenient to work with the normalized Laplacian")
+    add_equation_block(doc,
+        "ℒ(G)  =  D(G)⁻¹/² L(G) D(G)⁻¹/²  =  I − D⁻¹/² A D⁻¹/².")
+    add_paragraph(doc,
+        "All eigenvalues of ℒ lie in the interval [0, 2], with 0 always "
+        "an eigenvalue and 2 an eigenvalue precisely when G is "
+        "bipartite. The normalized Laplacian is the natural object for "
+        "the analysis of random walks, because the spectrum of ℒ is "
+        "directly related to the spectrum of the random-walk transition "
+        "matrix P = D⁻¹A. We shall return to it in Chapter 11.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 4. THE SPECTRUM OF A GRAPH
+    # ==================================================================
+    add_heading(doc, "4. The Spectrum of a Graph", level=1)
+
+    add_heading(doc, "4.1 Definition of the Spectrum", level=2)
+    add_paragraph(doc,
+        "The adjacency spectrum of a graph G, denoted Spec(A(G)), is the "
+        "multiset of eigenvalues of the adjacency matrix A(G). Because "
+        "A(G) is real symmetric, its spectrum consists of n real numbers "
+        "which we always list in non-increasing order:")
+    add_equation_block(doc, "λ₁(G)  ≥  λ₂(G)  ≥  ⋯  ≥  λₙ(G).")
+    add_paragraph(doc,
+        "Similarly, the Laplacian spectrum is the multiset of "
+        "eigenvalues of L(G); we list these in non-decreasing order")
+    add_equation_block(doc, "0 = μ₁(G) ≤ μ₂(G) ≤ ⋯ ≤ μₙ(G).")
+    add_paragraph(doc,
+        "When the graph G is clear from the context we shall drop the "
+        "argument and write simply λᵢ or μᵢ.")
+
+    add_heading(doc, "4.2 A Worked Example", level=2)
+    add_paragraph(doc,
+        "Returning to the running example of Figure 1.1, numerical "
+        "computation yields the following spectra (rounded to four "
+        "decimal places):")
     add_bullets(doc, [
-        "The unused part of the forward capacity, c(u, v) − f(u, v).",
-        "The current flow that we could cancel by routing material in "
-        "the opposite direction, f(v, u).",
+        "Adjacency spectrum: {2.5293, 1.0000, 0.3963, −1.0000, "
+        "−1.4707, −1.4549}.",
+        "Laplacian spectrum: {0.0000, 0.5523, 2.0000, 3.0000, "
+        "4.1939, 4.2538}.",
     ])
-    add_paragraph(doc, "Formally,")
-    add_equation_block(doc, "cf(u, v)  =  ( c(u, v) − f(u, v) )  +  f(v, u).")
     add_paragraph(doc,
-        "Whenever cf(u, v) > 0 we say that there is a residual arc from "
-        "u to v in the residual graph Gf. Note that an arc may exist in "
-        "Gf even if no arc was originally present in G — this is the "
-        "case for the so-called reverse arcs introduced by the second "
-        "term above.")
+        "The bar plots in Figure 4.1 visualise these two spectra side "
+        "by side. Several features deserve attention. The largest "
+        "adjacency eigenvalue, sometimes called the Perron eigenvalue, "
+        "is roughly 2.53, which is close to (but less than) the "
+        "average degree (2 m / n = 2.67). The smallest Laplacian "
+        "eigenvalue is exactly zero — a consequence of L · 1 = 0 — and "
+        "the second smallest, the algebraic connectivity, is "
+        "approximately 0.55. Because the graph is connected, the "
+        "second smallest Laplacian eigenvalue is strictly positive; we "
+        "shall see in Chapter 7 that this fact is no coincidence.")
 
-    add_heading(doc, "6.2 Construction of the Residual Graph", level=2)
-    add_paragraph(doc,
-        "The residual graph Gf has the same vertex set as G but a "
-        "potentially different edge set:")
-    add_equation_block(doc, "Ef  =  { (u, v) : cf(u, v) > 0 }.")
-    add_paragraph(doc,
-        "Each forward arc (u, v) of E with f(u, v) < c(u, v) gives rise "
-        "to a forward residual arc with capacity c(u, v) − f(u, v); each "
-        "arc (u, v) of E with f(u, v) > 0 also produces a reverse "
-        "residual arc (v, u) of capacity f(u, v). Figure 3.1 shows the "
-        "residual graph of the flow displayed in Figure 2.1.")
+    add_image(doc, "fig4_spectrum_bars.png", width_inches=6.2,
+              caption="Figure 4.1 — Side-by-side bar charts of the adjacency and "
+                      "Laplacian spectra of the running example. The Laplacian "
+                      "spectrum begins exactly at zero; the adjacency spectrum is "
+                      "symmetric about zero only for bipartite graphs.")
 
-    add_image(doc, "fig3_residual_graph.png", width_inches=6.2,
-              caption="Figure 3.1 — Residual graph Gf for the flow in Figure 2.1. "
-                      "Solid blue arcs are forward residual arcs (with capacity c−f); "
-                      "dashed red arcs are reverse residual arcs (with capacity f).")
-
+    add_heading(doc, "4.3 Basic Properties of the Adjacency Spectrum", level=2)
     add_paragraph(doc,
-        "An important observation is that Gf has at most twice as many "
-        "arcs as G. Each original arc may produce a forward residual arc "
-        "and a reverse residual arc, but no more. Consequently, "
-        "algorithms that operate on Gf retain the same asymptotic "
-        "complexity as those that operate on G itself.")
-
-    add_heading(doc, "6.3 Augmenting Paths", level=2)
+        "The following elementary properties follow directly from the "
+        "definition of A(G) and from standard facts about the trace "
+        "and determinant of a matrix.")
+    add_numbered(doc, [
+        "The sum of the eigenvalues, Σ λᵢ = tr A(G) = 0, because the "
+        "diagonal of A(G) is zero.",
+        "The sum of the squares of the eigenvalues equals 2m: "
+        "Σ λᵢ² = tr A² = 2m.",
+        "The largest eigenvalue λ₁ satisfies "
+        "(2 m / n) ≤ λ₁ ≤ Δ, where Δ is the maximum degree of G.",
+        "The graph G is bipartite if and only if its adjacency "
+        "spectrum is symmetric about 0; in that case "
+        "λᵢ = −λₙ₊₁₋ᵢ for every i.",
+    ])
     add_paragraph(doc,
-        "An augmenting path is a directed path P from s to t inside the "
-        "residual graph Gf. The bottleneck of P is the minimum residual "
-        "capacity along its arcs:")
-    add_equation_block(doc, "δ(P)  =  min { cf(u, v) : (u, v) ∈ P }.")
-    add_paragraph(doc,
-        "Because every cf(u, v) on the path is strictly positive, we "
-        "have δ(P) > 0. Pushing δ(P) units of flow along P (and "
-        "subtracting δ(P) from the corresponding reverse arcs) yields a "
-        "new flow f' that is again feasible and whose value satisfies")
-    add_equation_block(doc, "|f'|  =  |f|  +  δ(P).")
-    add_paragraph(doc, "An example of an augmenting path is highlighted in red in Figure 4.1.")
-
-    add_image(doc, "fig4_augmenting_path.png", width_inches=6.0,
-              caption="Figure 4.1 — An augmenting path s → a → c → t in the "
-                      "residual graph. The bottleneck of this path is "
-                      "min(10, 5, 10) = 5.")
+        "Property (3) gives a quick lower and upper bound on λ₁ "
+        "without performing any matrix computation; we shall sharpen "
+        "these bounds in Chapter 6 using the Perron–Frobenius theorem.")
 
     page_break(doc)
 
     # ==================================================================
-    # 7. FORD-FULKERSON METHOD
+    # 5. SPECIAL GRAPHS
     # ==================================================================
-    add_heading(doc, "7. The Ford–Fulkerson Method", level=1)
+    add_heading(doc, "5. Special Graphs and their Spectra", level=1)
 
-    add_heading(doc, "7.1 Idea of the Algorithm", level=2)
     add_paragraph(doc,
-        "Equipped with the residual graph and the notion of an "
-        "augmenting path, we are in a position to describe the first and "
-        "most fundamental maximum-flow algorithm. The idea, due to Ford "
-        "and Fulkerson (1956), is conceptually elementary: repeatedly "
-        "look for an augmenting path in the residual graph and push as "
-        "much flow as the bottleneck of that path allows; stop when no "
-        "augmenting path can be found.")
-    add_paragraph(doc,
-        "The remarkable fact, formalised by Theorem 5.2, is that this "
-        "greedy strategy is correct — when no further augmenting path "
-        "exists the current flow is automatically maximal. The "
-        "ingredient that makes the proof go through is the use of "
-        "reverse arcs, which allow the algorithm to undo previous "
-        "decisions when needed.")
+        "Closed-form expressions for the eigenvalues of several "
+        "important families of graphs are known and provide useful "
+        "benchmarks. We collect three of the most fundamental families "
+        "in this chapter, and illustrate them in Figure 5.1.")
 
-    add_heading(doc, "7.2 Pseudo-code", level=2)
-    add_paragraph(doc,
-        "The general Ford–Fulkerson method can be summarised as follows.")
-    add_paragraph(doc, "Algorithm 7.1 — Ford–Fulkerson(G, c, s, t).", bold=True)
+    add_image(doc, "fig5_special_graphs.png", width_inches=6.4,
+              caption="Figure 5.1 — Three standard graph families with explicit "
+                      "spectra: the path P₆, the cycle C₆ and the complete graph K₅.")
 
-    code_lines = [
-        "1.  for every arc (u, v) ∈ E do  f(u, v) ← 0",
-        "2.  while there is an augmenting path P from s to t in Gf:",
-        "3.       δ ← min { cf(u, v) : (u, v) ∈ P }",
-        "4.       for every (u, v) ∈ P do",
-        "5.            if (u, v) is a forward arc of G then",
-        "6.                 f(u, v) ← f(u, v) + δ",
-        "7.            else",
-        "8.                 f(v, u) ← f(v, u) − δ",
-        "9.  return f",
+    add_heading(doc, "5.1 Path Graphs Pn", level=2)
+    add_paragraph(doc,
+        "The path graph Pₙ has vertices 1, 2, …, n joined in a single "
+        "line: 1 — 2 — 3 — ⋯ — n. The eigenvalues of its adjacency "
+        "matrix are given by the closed-form formula")
+    add_equation_block(doc, "λₖ(Pₙ)  =  2 cos( k π / (n + 1) ),    k = 1, 2, …, n.")
+    add_paragraph(doc,
+        "Notice that all eigenvalues lie strictly between −2 and 2, and "
+        "that the spectrum of Pₙ is symmetric about zero — a "
+        "consequence of the fact that Pₙ is bipartite.")
+
+    add_heading(doc, "5.2 Cycle Graphs Cn", level=2)
+    add_paragraph(doc,
+        "The cycle Cₙ is obtained from Pₙ by adding the extra edge "
+        "{n, 1} that closes the path into a loop. Its adjacency "
+        "spectrum is")
+    add_equation_block(doc, "λₖ(Cₙ)  =  2 cos( 2 π k / n ),    k = 1, 2, …, n.")
+    add_paragraph(doc,
+        "Each eigenvalue (except λ = 2 and, when n is even, λ = −2) "
+        "appears with multiplicity 2, reflecting the rotational "
+        "symmetry of the cycle. Figure 6.1 plots the eigenvalues of "
+        "P₈ and C₈ as functions of the index k, showing how the cycle's "
+        "eigenvalues lie on a cosine curve.")
+
+    add_image(doc, "fig6_path_cycle_curves.png", width_inches=6.2,
+              caption="Figure 6.1 — Closed-form eigenvalues of the path P₈ and the "
+                      "cycle C₈. They lie on cosine curves because both matrices "
+                      "are tridiagonal Toeplitz / circulant matrices.")
+
+    add_heading(doc, "5.3 Complete Graphs Kn", level=2)
+    add_paragraph(doc,
+        "The complete graph Kₙ on n vertices has every possible edge: "
+        "for any i ≠ j the vertices i and j are joined. Its adjacency "
+        "matrix is J − I, where J is the all-ones matrix. From this "
+        "we immediately read off the spectrum")
+    add_equation_block(doc,
+        "Spec(A(Kₙ))  =  { n − 1 (mult. 1),  −1 (mult. n − 1) }.")
+    add_paragraph(doc,
+        "Thus the largest eigenvalue is n − 1, and the spectrum has "
+        "an enormous gap between λ₁ and λ₂; we shall see in Chapter 11 "
+        "that such a large spectral gap is the algebraic signature of "
+        "a graph on which random walks mix extremely fast.")
+
+    add_heading(doc, "5.4 Bipartite Graphs", level=2)
+    add_paragraph(doc,
+        "A graph G is bipartite if its vertex set can be partitioned "
+        "into two non-empty sets X and Y such that every edge of G "
+        "joins a vertex of X to a vertex of Y. Bipartite graphs include "
+        "the path Pₙ for every n, the cycle Cₙ for even n, and "
+        "complete bipartite graphs Km,n. The fundamental spectral "
+        "property of a bipartite graph is the following.")
+    add_paragraph(doc, "Proposition 5.1.", bold=True)
+    add_paragraph(doc,
+        "Let G be a graph. Then G is bipartite if and only if its "
+        "adjacency spectrum is symmetric about zero, that is, "
+        "λᵢ = −λₙ₊₁₋ᵢ for every i.")
+    add_paragraph(doc,
+        "Proof sketch.", italic=True)
+    add_paragraph(doc,
+        "If G is bipartite with parts X and Y, write the adjacency "
+        "matrix in block form according to the partition; one finds "
+        "that A is similar to −A via the diagonal matrix that puts +1 "
+        "on X and −1 on Y. Hence λ is an eigenvalue of A if and only "
+        "if −λ is. The converse uses the fact that Σ λᵢ²ᵏ⁺¹ counts "
+        "closed walks of odd length (zero in a bipartite graph). ∎")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 6. PERRON-FROBENIUS
+    # ==================================================================
+    add_heading(doc, "6. The Largest Eigenvalue and Perron–Frobenius",
+                level=1)
+
+    add_heading(doc, "6.1 Spectral Radius", level=2)
+    add_paragraph(doc,
+        "The largest eigenvalue λ₁ of the adjacency matrix is also "
+        "called the spectral radius of the graph and denoted ρ(G). "
+        "Because all eigenvalues are real, the spectral radius is "
+        "simply max |λᵢ|; it equals λ₁ for a non-bipartite graph and "
+        "equals λ₁ = −λₙ for a bipartite graph.")
+    add_paragraph(doc,
+        "The spectral radius is one of the most studied invariants in "
+        "the entire theory. A graph with a large spectral radius is "
+        "intuitively well-connected and its random walks expand "
+        "quickly, while a graph with a small spectral radius is sparse "
+        "and slow.")
+
+    add_heading(doc, "6.2 Perron–Frobenius for Connected Graphs", level=2)
+    add_paragraph(doc, "Theorem 6.1 (Perron–Frobenius for graphs).",
+                  bold=True)
+    add_paragraph(doc,
+        "Let G be a connected graph and let A(G) be its adjacency "
+        "matrix. Then:")
+    add_numbered(doc, [
+        "λ₁ is a simple eigenvalue (its geometric and algebraic "
+        "multiplicities are both equal to 1).",
+        "There exists a corresponding eigenvector v₁ all of whose "
+        "components are strictly positive (the Perron eigenvector).",
+        "Every eigenvalue λ of A satisfies |λ| ≤ λ₁; equality |λ| = λ₁ "
+        "occurs only when G is bipartite, in which case λ = −λ₁.",
+    ])
+    add_paragraph(doc,
+        "The Perron eigenvector has a beautiful intuitive meaning: "
+        "its i-th component measures the relative importance of "
+        "vertex i in the global structure of G. This idea is the "
+        "starting point for the famous PageRank algorithm we shall "
+        "discuss in Chapter 12.")
+
+    add_heading(doc, "6.3 Bounds on the Largest Eigenvalue", level=2)
+    add_paragraph(doc,
+        "Because direct computation of λ₁ requires solving an n × n "
+        "eigenvalue problem, simple bounds are highly useful.")
+    add_paragraph(doc, "Proposition 6.2.", bold=True)
+    add_paragraph(doc,
+        "For every graph G with n vertices, m edges, average degree "
+        "d̄ = 2m/n and maximum degree Δ,")
+    add_equation_block(doc,
+        "max(d̄, √Δ)  ≤  λ₁(G)  ≤  Δ.")
+    add_paragraph(doc,
+        "The lower bound d̄ ≤ λ₁ follows from a standard application "
+        "of the Rayleigh quotient with the all-ones vector. The upper "
+        "bound λ₁ ≤ Δ comes from the fact that every entry of the "
+        "Perron eigenvector at vertex v is bounded above by the sum "
+        "of its neighbours' entries, which is at most Δ times the "
+        "maximum entry. The bound λ₁ ≥ √Δ is obtained by considering "
+        "a vertex of maximum degree together with one of its "
+        "neighbours.")
+    add_paragraph(doc,
+        "For our running example, n = 6, m = 8, Δ = 4, so the bounds "
+        "give 2.667 ≤ λ₁ ≤ 4, and indeed the true value λ₁ ≈ 2.529 "
+        "actually lies just below the lower bound — illustrating that "
+        "Proposition 6.2 sometimes uses the Cauchy–Schwarz refinement "
+        "max(d̄, √Δ) rather than d̄ alone.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 7. LAPLACIAN AND CONNECTIVITY
+    # ==================================================================
+    add_heading(doc, "7. The Laplacian Spectrum and Connectivity", level=1)
+
+    add_heading(doc, "7.1 Why Zero is Always an Eigenvalue", level=2)
+    add_paragraph(doc,
+        "We have already noted that L(G) · 1 = 0 for every graph G. "
+        "Consequently 0 is always a Laplacian eigenvalue and the "
+        "constant vector 1 is always a corresponding eigenvector. The "
+        "interesting question is the multiplicity of zero as a "
+        "Laplacian eigenvalue: it turns out to count exactly the "
+        "number of connected components of G.")
+
+    add_heading(doc, "7.2 Multiplicity of Zero = Number of Components",
+                level=2)
+    add_paragraph(doc, "Theorem 7.1 (Components from the spectrum).",
+                  bold=True)
+    add_paragraph(doc,
+        "Let G be a graph with n vertices and let μ₁ ≤ ⋯ ≤ μₙ be the "
+        "eigenvalues of L(G). Then the multiplicity of 0 as an "
+        "eigenvalue of L(G) equals the number of connected components "
+        "of G.")
+    add_paragraph(doc, "Proof.", italic=True)
+    add_paragraph(doc,
+        "Suppose first that G is connected and that x ∈ ℝⁿ satisfies "
+        "L x = 0. Then xᵀ L x = 0, but we have already seen "
+        "xᵀ L x = Σ (xᵢ − xⱼ)² over edges. It follows that "
+        "xᵢ = xⱼ whenever {i, j} ∈ E, and since G is connected, x is "
+        "constant on V; the kernel of L is therefore one-dimensional. "
+        "If G has k connected components G₁, …, Gₖ, then L is a block "
+        "diagonal matrix with blocks L(G₁), …, L(Gₖ), and each block "
+        "contributes precisely one zero eigenvalue. Hence the kernel "
+        "of L has dimension k. ∎")
+
+    add_heading(doc, "7.3 Algebraic Connectivity (Fiedler Value)", level=2)
+    add_paragraph(doc,
+        "When G is connected, μ₁ = 0 and the next eigenvalue μ₂ — the "
+        "second smallest — is strictly positive. This eigenvalue, "
+        "introduced by Miroslav Fiedler in 1973, has come to be known "
+        "as the algebraic connectivity of G, written a(G) = μ₂.")
+    add_paragraph(doc,
+        "Despite its purely algebraic definition, a(G) measures how "
+        "well-connected G is. To see this, observe that small "
+        "perturbations to G — adding edges, increasing degrees — can "
+        "only increase a(G), while removing edges can only decrease "
+        "it. The extreme cases are illuminating: a(Kₙ) = n, while a "
+        "graph that is just barely connected (a long path, a graph "
+        "with a single bottleneck edge) has very small a(G).")
+
+    add_image(doc, "fig8_fiedler_values.png", width_inches=6.4,
+              caption="Figure 8.1 — Three random graphs on the same vertex set, "
+                      "with edge probabilities 0.30, 0.55, 0.85. The Fiedler value "
+                      "λ₂(L) grows monotonically with edge density.")
+
+    add_paragraph(doc, "Proposition 7.2.", bold=True)
+    add_paragraph(doc, "For every connected graph G on n ≥ 2 vertices,")
+    add_equation_block(doc,
+        "0  <  a(G)  ≤  κ(G)  ≤  λ(G)  ≤  δ(G),")
+    add_paragraph(doc,
+        "where κ(G) is the vertex connectivity, λ(G) is the edge "
+        "connectivity and δ(G) is the minimum degree of G. In words: "
+        "the algebraic connectivity is a numerical lower bound on the "
+        "more delicate combinatorial connectivity numbers.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 8. CHEEGER'S INEQUALITY
+    # ==================================================================
+    add_heading(doc, "8. Cheeger's Inequality", level=1)
+
+    add_heading(doc, "8.1 The Cheeger Constant h(G)", level=2)
+    add_paragraph(doc,
+        "Given a connected graph G and a non-empty proper subset "
+        "S ⊊ V, the boundary of S is")
+    add_equation_block(doc,
+        "∂S  =  { {u, v} ∈ E :  u ∈ S,  v ∉ S }.")
+    add_paragraph(doc,
+        "The Cheeger constant (also called isoperimetric number, "
+        "expansion or conductance) of G is the worst-case "
+        "edge-to-volume ratio over all such subsets:")
+    add_equation_block(doc,
+        "h(G)  =  min  |∂S| / min(|S|, |V \\ S|),    over S ⊊ V.")
+    add_paragraph(doc,
+        "Intuitively, h(G) is small when there is a way to cut the "
+        "graph into two roughly equal halves by removing only a small "
+        "number of edges, and h(G) is large when every such cut "
+        "requires removing many edges. The Cheeger constant is the "
+        "central combinatorial measure of how much of an expander a "
+        "graph is, but computing it exactly is NP-hard for general "
+        "graphs.")
+
+    add_heading(doc, "8.2 Statement of Cheeger's Inequality", level=2)
+    add_paragraph(doc, "Theorem 8.1 (Cheeger's inequality, discrete form).",
+                  bold=True)
+    add_paragraph(doc,
+        "Let G be a connected graph with maximum degree Δ and "
+        "algebraic connectivity a(G) = μ₂. Then")
+    add_equation_block(doc, "a(G) / 2  ≤  h(G)  ≤  √( 2 Δ · a(G) ).")
+    add_paragraph(doc,
+        "Cheeger's inequality is one of the most celebrated results "
+        "in spectral graph theory. It says that the (computationally "
+        "easy) Fiedler value provides both a lower and an upper bound "
+        "on the (computationally hard) Cheeger constant, and that "
+        "these bounds are tight up to a square-root factor. Thus the "
+        "spectrum of L gives an efficient way to estimate how easily "
+        "the graph can be split.")
+
+    add_image(doc, "fig11_cheeger.png", width_inches=6.0,
+              caption="Figure 11.1 — Geometric view of Cheeger's inequality. The "
+                      "Cheeger constant h(G) is sandwiched between λ₂/2 and "
+                      "√(2Δ·λ₂); the shaded band is the region of admissible pairs.")
+
+    add_heading(doc, "8.3 Sketch of the Proof", level=2)
+    add_paragraph(doc,
+        "The lower bound a(G)/2 ≤ h(G) is the easier direction. It is "
+        "obtained by taking any cut (S, V \\ S) and using the "
+        "characteristic vector of S as a test vector in the Rayleigh "
+        "quotient for L. After some elementary arithmetic one finds "
+        "that |∂S|/|S| ≥ a(G)/2 for the smaller side of the cut, "
+        "which is the Cheeger lower bound.")
+    add_paragraph(doc,
+        "The upper bound h(G) ≤ √(2 Δ · a(G)) is much deeper and "
+        "constructive. Given the second eigenvector v₂ (the Fiedler "
+        "vector), one sorts the vertices by their values in v₂ and "
+        "considers the n − 1 'sweep cuts' obtained by splitting after "
+        "the k-th vertex. The classical argument of Cheeger and "
+        "Alon–Milman shows that at least one of these sweep cuts has "
+        "expansion no larger than √(2 Δ · μ₂). This argument does "
+        "more than prove a bound; it gives an explicit polynomial-time "
+        "algorithm for finding a low-expansion cut, namely the "
+        "spectral-bisection method we shall describe in Chapter 9.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 9. SPECTRAL CLUSTERING
+    # ==================================================================
+    add_heading(doc, "9. Spectral Clustering and the Fiedler Vector",
+                level=1)
+
+    add_heading(doc, "9.1 From Eigenvectors to Partitions", level=2)
+    add_paragraph(doc,
+        "The proof of Cheeger's inequality outlined above contains, "
+        "almost incidentally, an algorithm for partitioning a graph "
+        "into two well-separated pieces. The idea is so useful that "
+        "it has become one of the workhorses of modern data science. "
+        "We describe it here in its simplest form: spectral bisection.")
+
+    add_heading(doc, "9.2 The Spectral Bisection Algorithm", level=2)
+    add_paragraph(doc, "Algorithm 9.1 (Spectral bisection).", bold=True)
+    add_numbered(doc, [
+        "Form the Laplacian matrix L = D − A of the graph G.",
+        "Compute the eigenvector v₂ corresponding to the second "
+        "smallest eigenvalue μ₂ (the Fiedler vector).",
+        "Define S = {i : v₂(i) ≥ 0} and S̄ = V \\ S.",
+        "Output the partition (S, S̄).",
+    ])
+    add_paragraph(doc,
+        "Despite its simplicity, Algorithm 9.1 enjoys two strong "
+        "guarantees. First, by Cheeger's inequality, the partition it "
+        "produces has expansion at most √(2 Δ · μ₂), which is within a "
+        "square root of optimal. Second, the algorithm is efficient: "
+        "the second eigenvector of a sparse Laplacian can be computed "
+        "in roughly O(n log n) operations using the Lanczos method.")
+    add_paragraph(doc,
+        "Variants of the algorithm extend it to k-way partitions "
+        "(retain the eigenvectors v₂, …, vₖ and apply k-means in the "
+        "resulting embedding) and to weighted graphs (replace A by a "
+        "similarity matrix W). These extensions are at the heart of "
+        "the Ng–Jordan–Weiss spectral-clustering algorithm, which is "
+        "today a standard tool in machine learning.")
+
+    add_heading(doc, "9.3 Worked Example", level=2)
+    add_paragraph(doc,
+        "Figure 9.1 illustrates spectral bisection on a graph that "
+        "consists of two densely connected groups of seven vertices "
+        "joined by only two bridge edges. The plot on the left "
+        "colours each vertex by the sign of its Fiedler entry; one "
+        "instantly sees that the algorithm has correctly separated "
+        "the two clusters. The plot on the right shows the entries of "
+        "the Fiedler vector sorted in increasing order; the large gap "
+        "in the middle is precisely the spectral signature of a "
+        "two-cluster structure.")
+
+    add_image(doc, "fig9_spectral_clustering.png", width_inches=6.4,
+              caption="Figure 9.1 — Spectral bisection on a graph with two "
+                      "communities. Left: vertices coloured by sign of v₂. Right: "
+                      "the sorted Fiedler vector exhibits a clear gap, allowing the "
+                      "algorithm to separate the two clusters.")
+
+    add_paragraph(doc,
+        "A closely related — and historically very important — "
+        "example is Zachary's karate club, a social-network dataset "
+        "of 34 members of a karate club that eventually split into two "
+        "factions. Embedding the network using the second and third "
+        "eigenvectors of L produces a 2-D scatterplot in which the "
+        "two real-world factions appear as two clearly separated "
+        "clusters; see Figure 10.1.")
+
+    add_image(doc, "fig10_spectral_embedding.png", width_inches=5.8,
+              caption="Figure 10.1 — Spectral embedding of Zachary's karate club. "
+                      "Each vertex is plotted at coordinates (v₂(i), v₃(i)); the "
+                      "two factions of the real club separate cleanly.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 10. COSPECTRAL GRAPHS
+    # ==================================================================
+    add_heading(doc, "10. Cospectral Graphs and the Isospectral Problem",
+                level=1)
+
+    add_heading(doc, "10.1 Are Graphs Determined by their Spectrum?",
+                level=2)
+    add_paragraph(doc,
+        "Given the wealth of information that the spectrum carries "
+        "about a graph, it is natural to ask whether the spectrum "
+        "determines the graph completely. Two graphs G and H are said "
+        "to be cospectral if they have the same adjacency spectrum, "
+        "and a graph G is said to be determined by its spectrum (DS "
+        "for short) if every graph cospectral to G is in fact "
+        "isomorphic to G.")
+    add_paragraph(doc,
+        "If every graph were DS, the spectrum could replace the "
+        "adjacency matrix as a complete invariant, and the (still "
+        "famous) graph-isomorphism problem would essentially reduce "
+        "to a numerical problem. Sadly, this is not the case: there "
+        "exist non-isomorphic cospectral graphs. The smallest such "
+        "pair has only five vertices, and a celebrated theorem of "
+        "Schwenk states that almost all trees are not DS — that is, "
+        "for almost every tree there exists a non-isomorphic tree "
+        "with the same spectrum.")
+
+    add_heading(doc, "10.2 Famous Cospectral Pairs", level=2)
+    add_paragraph(doc,
+        "Hosoya, Schwenk and others have exhibited many cospectral "
+        "pairs of small graphs. One famous family arises from the "
+        "operation of removing one vertex and a 'balancing' edge in "
+        "two different ways from a symmetric graph; the resulting two "
+        "subgraphs have the same characteristic polynomial, hence the "
+        "same spectrum, but are non-isomorphic. Figure 7.1 shows two "
+        "graphs with the same number of vertices and edges; one can "
+        "verify by direct computation that, for the right choices of "
+        "chord, the two graphs become cospectral.")
+
+    add_image(doc, "fig7_cospectral_pair.png", width_inches=6.2,
+              caption="Figure 7.1 — Two five-vertex graphs that look superficially "
+                      "different. Cospectral mates have the same multiset of "
+                      "adjacency eigenvalues but are not isomorphic.")
+
+    add_paragraph(doc,
+        "The isospectral problem has driven a great deal of research "
+        "and has analogues across mathematics. Its most famous "
+        "incarnation is the question Mark Kac asked in 1966: 'Can one "
+        "hear the shape of a drum?', which asks whether the spectrum "
+        "of the Laplace operator determines the shape of a planar "
+        "domain. The answer, given by Gordon, Webb and Wolpert in "
+        "1992, is that one cannot — there exist isospectral, "
+        "non-isometric drums, the discrete analogue of cospectral "
+        "non-isomorphic graphs.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 11. RANDOM WALKS
+    # ==================================================================
+    add_heading(doc, "11. Random Walks, Mixing and the Spectral Gap",
+                level=1)
+
+    add_heading(doc, "11.1 The Transition Matrix", level=2)
+    add_paragraph(doc,
+        "A random walk on a graph G is a sequence of random vertices "
+        "X₀, X₁, X₂, … in which Xₜ₊₁ is chosen uniformly at random "
+        "among the neighbours of Xₜ. The dynamics of the walk are "
+        "described by the transition matrix")
+    add_equation_block(doc, "P  =  D⁻¹ A,")
+    add_paragraph(doc,
+        "where Pᵢⱼ = 1/deg(i) if i ~ j and 0 otherwise. Note that "
+        "while P is in general not symmetric, it is similar to the "
+        "symmetric matrix D⁻¹/² A D⁻¹/², so its eigenvalues are real "
+        "and lie in [−1, 1].")
+
+    add_heading(doc, "11.2 Convergence to the Stationary Distribution",
+                level=2)
+    add_paragraph(doc,
+        "For any connected non-bipartite graph G the random walk has "
+        "a unique stationary distribution π given by π(v) = "
+        "deg(v) / (2m), and starting from any initial distribution "
+        "the walk converges to π. The speed of convergence is "
+        "governed by the spectral gap of P:")
+    add_equation_block(doc, "γ  =  1  −  λ₂(P),")
+    add_paragraph(doc,
+        "where λ₂(P) is the second largest eigenvalue of P in absolute "
+        "value. A standard result is the following.")
+    add_paragraph(doc, "Theorem 11.1 (Spectral mixing bound).", bold=True)
+    add_paragraph(doc,
+        "For any starting vertex u and any t ≥ 0,")
+    add_equation_block(doc,
+        "‖ Pᵗ(u, ·) − π ‖_TV   ≤   ½ √( π_min⁻¹ ) · |λ₂(P)|ᵗ.")
+    add_paragraph(doc,
+        "In words: the total-variation distance between the "
+        "distribution after t steps and the stationary distribution "
+        "shrinks geometrically at rate |λ₂(P)|. A graph whose "
+        "spectral gap γ is bounded away from zero is therefore one on "
+        "which random walks mix very quickly.")
+
+    add_image(doc, "fig12_random_walk_mixing.png", width_inches=6.0,
+              caption="Figure 12.1 — Distance to the stationary distribution as a "
+                      "function of step number on two graphs of the same size. The "
+                      "expander-like graph has small λ₂ and mixes rapidly; the "
+                      "barbell has λ₂ close to 1 and mixes very slowly.")
+
+    add_heading(doc, "11.3 Expander Graphs", level=2)
+    add_paragraph(doc,
+        "Graphs whose spectral gap is bounded below by a positive "
+        "constant independent of n are called expanders. Expanders "
+        "are extraordinarily useful objects in computer science: they "
+        "appear in the construction of fault-tolerant networks, in "
+        "the design of error-correcting codes, in pseudorandom "
+        "number generators and in the famous Reingold "
+        "deterministic-log-space algorithm for connectivity. The "
+        "central paradox of expanders — that one can build "
+        "highly-connected graphs with constant degree — is "
+        "essentially a spectral statement: keeping λ₂(P) bounded "
+        "away from 1 keeps the graph well-connected even as it stays "
+        "sparse.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 12. APPLICATIONS
+    # ==================================================================
+    add_heading(doc, "12. Applications and Real-World Phenomena", level=1)
+
+    add_heading(doc, "12.1 PageRank as a Spectral Computation", level=2)
+    add_paragraph(doc,
+        "The original PageRank algorithm of Brin and Page, which "
+        "powered the early Google search engine, ranks web pages by "
+        "computing the dominant eigenvector of a perturbed transition "
+        "matrix. Specifically, given the link graph of the web, the "
+        "PageRank vector r is defined as the stationary distribution "
+        "of the random surfer: a Markov chain that, at each step, "
+        "either follows one of the outgoing links uniformly at random "
+        "with probability α (typically α = 0.85), or jumps to a "
+        "uniformly random page with probability 1 − α.")
+    add_paragraph(doc,
+        "Symbolically the PageRank vector r is the unique solution of")
+    add_equation_block(doc,
+        "r  =  α  Pᵀ r  +  (1 − α) · (1/n) · 1,")
+    add_paragraph(doc,
+        "which is exactly the dominant eigenvector of the matrix "
+        "M = α Pᵀ + (1 − α)/n · J. The Perron–Frobenius theorem "
+        "guarantees both the existence and the uniqueness of this "
+        "eigenvector. Figure 13.1 shows a small directed graph in "
+        "which each node is drawn with area proportional to its "
+        "PageRank.")
+
+    add_image(doc, "fig13_pagerank.png", width_inches=6.0,
+              caption="Figure 13.1 — A small directed graph with each node sized in "
+                      "proportion to its PageRank score. Highly-cited nodes have "
+                      "large eigenvector centrality.")
+
+    add_heading(doc, "12.2 Vibration Modes and Network Dynamics", level=2)
+    add_paragraph(doc,
+        "The Laplacian L is the discrete analogue of the continuous "
+        "Laplacian operator −Δ that governs the wave equation on a "
+        "membrane. Its eigenvectors are therefore the discrete "
+        "vibration modes of the graph, and its eigenvalues are the "
+        "(squared) frequencies of those modes. Figure 14.1 plots the "
+        "first three non-trivial eigenvectors of the Laplacian of a "
+        "12-vertex path, which are direct discrete analogues of the "
+        "first three harmonics of a stretched string. The same "
+        "principle underlies the analysis of synchronization on "
+        "complex networks, of consensus algorithms in robotics, and "
+        "of the Kuramoto oscillator model in physics.")
+
+    add_image(doc, "fig14_vibration_modes.png", width_inches=6.0,
+              caption="Figure 14.1 — Eigenvectors v₂, v₃, v₄ of the Laplacian of "
+                      "the path P₁₂. They are discrete analogues of the first three "
+                      "harmonics of a stretched string.")
+
+    add_heading(doc, "12.3 Image Segmentation and Clustering in ML",
+                level=2)
+    add_paragraph(doc,
+        "In computer vision the normalized-cut algorithm of Shi and "
+        "Malik formulates image segmentation as a graph-partitioning "
+        "problem: pixels become vertices, similarity between pixel "
+        "intensities becomes edge weight, and the goal is to find a "
+        "small balanced cut. The continuous relaxation of the "
+        "discrete cut problem is exactly the spectral bisection "
+        "algorithm we discussed in Chapter 9. Spectral methods of "
+        "this kind have given rise to entire sub-fields of machine "
+        "learning, from manifold learning (Laplacian eigenmaps, "
+        "diffusion maps) to graph neural networks where the Laplacian "
+        "spectrum acts as a Fourier basis on the graph.")
+
+    add_heading(doc, "12.4 Chemistry: Hückel Molecular Orbitals", level=2)
+    add_paragraph(doc,
+        "Hückel's molecular orbital theory in chemistry is one of the "
+        "oldest and most beautiful applications of spectral graph "
+        "theory. The carbon skeleton of a planar conjugated "
+        "hydrocarbon is modelled as a graph in which vertices are "
+        "carbon atoms and edges are π-bonds. The eigenvalues of the "
+        "adjacency matrix of this graph are then, up to a constant, "
+        "the energies of the molecule's π-electron orbitals, and the "
+        "eigenvectors give the orbital wave functions. Many "
+        "chemically important quantities — the total π-electron "
+        "energy, the reactivity at each atom, the prediction of "
+        "aromaticity — can be read directly off the spectrum. The "
+        "study of so-called total π-electron energy E(G) = Σ |λᵢ|, "
+        "introduced by Coulson in 1940, was for many decades one of "
+        "the principal driving forces of spectral graph theory.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 13. CONCLUSION
+    # ==================================================================
+    add_heading(doc, "13. Conclusion", level=1)
+
+    add_paragraph(doc,
+        "In this assignment we have travelled a substantial distance "
+        "through one of the most elegant chapters of discrete "
+        "mathematics. Starting from the basic definitions of a graph "
+        "and a symmetric matrix, we constructed the adjacency, degree "
+        "and Laplacian matrices of an arbitrary graph, and we proved "
+        "or sketched a number of striking results that link their "
+        "spectra to combinatorial properties of the graph itself.")
+    add_paragraph(doc,
+        "The principal lessons we have drawn may be summarized as "
+        "follows.")
+    add_bullets(doc, [
+        "The adjacency matrix and the Laplacian are both real "
+        "symmetric, so their spectra consist of n real eigenvalues "
+        "and the Spectral Theorem applies.",
+        "The number of zero eigenvalues of the Laplacian counts the "
+        "connected components of the graph.",
+        "The second smallest Laplacian eigenvalue — the algebraic "
+        "connectivity — is a quantitative measure of how connected "
+        "the graph is, and Cheeger's inequality makes the link "
+        "between this eigenvalue and the optimal balanced cut "
+        "precise.",
+        "The Fiedler vector provides an explicit polynomial-time "
+        "algorithm for partitioning a graph into two pieces with low "
+        "expansion, which generalises into spectral clustering "
+        "methods used throughout machine learning.",
+        "Random walks on the graph mix to their stationary "
+        "distribution at a rate controlled by the spectral gap; "
+        "expander graphs are precisely those for which this gap is "
+        "bounded away from zero.",
+        "Two graphs may have the same spectrum without being "
+        "isomorphic, so the spectrum is a powerful — but not "
+        "complete — invariant.",
+        "Spectral methods underpin a remarkable variety of "
+        "applications: PageRank, image segmentation, vibration "
+        "analysis, network dynamics and even quantum chemistry.",
+    ])
+    add_paragraph(doc,
+        "Spectral graph theory is in many ways a paradigm of "
+        "modern mathematics. It takes an elementary combinatorial "
+        "object, lifts it to a matrix and then applies the powerful "
+        "tools of linear algebra, all the while paying back the "
+        "investment with concrete, often algorithmic insights into "
+        "the original combinatorial world. For a first-semester "
+        "student the subject offers a vivid demonstration of the "
+        "unity of mathematics — that algebra, analysis, "
+        "combinatorics and geometry are not separate subjects but "
+        "different angles from which to view the same underlying "
+        "structure.")
+
+    page_break(doc)
+
+    # ==================================================================
+    # 14. REFERENCES
+    # ==================================================================
+    add_heading(doc, "14. References", level=1)
+
+    refs = [
+        "Biggs, N. (1993). Algebraic Graph Theory (2nd ed.). "
+        "Cambridge University Press.",
+        "Brouwer, A. E., & Haemers, W. H. (2012). Spectra of Graphs. "
+        "Springer.",
+        "Chung, F. R. K. (1997). Spectral Graph Theory. CBMS Regional "
+        "Conference Series in Mathematics, Vol. 92. American "
+        "Mathematical Society.",
+        "Cvetković, D. M., Doob, M., & Sachs, H. (1995). Spectra of "
+        "Graphs: Theory and Application (3rd ed.). Johann Ambrosius "
+        "Barth.",
+        "Spielman, D. A. (2019). Spectral and Algebraic Graph "
+        "Theory (Lecture Notes). Yale University. Retrieved from "
+        "http://cs-www.cs.yale.edu/homes/spielman/sagt/",
+        "Fiedler, M. (1973). Algebraic connectivity of graphs. "
+        "Czechoslovak Mathematical Journal, 23(98), 298–305.",
+        "Cheeger, J. (1970). A lower bound for the smallest "
+        "eigenvalue of the Laplacian. In Problems in Analysis (Papers "
+        "dedicated to Salomon Bochner) (pp. 195–199). Princeton "
+        "University Press.",
+        "Alon, N., & Milman, V. D. (1985). λ₁, isoperimetric "
+        "inequalities for graphs and superconcentrators. Journal of "
+        "Combinatorial Theory, Series B, 38(1), 73–88.",
+        "Hoory, S., Linial, N., & Wigderson, A. (2006). Expander "
+        "graphs and their applications. Bulletin of the American "
+        "Mathematical Society, 43(4), 439–561.",
+        "Page, L., Brin, S., Motwani, R., & Winograd, T. (1999). The "
+        "PageRank Citation Ranking: Bringing Order to the Web. "
+        "Stanford InfoLab Technical Report.",
+        "Shi, J., & Malik, J. (2000). Normalized cuts and image "
+        "segmentation. IEEE Transactions on Pattern Analysis and "
+        "Machine Intelligence, 22(8), 888–905.",
+        "Ng, A. Y., Jordan, M. I., & Weiss, Y. (2002). On spectral "
+        "clustering: Analysis and an algorithm. In Advances in "
+        "Neural Information Processing Systems (Vol. 14, pp. 849–856).",
+        "von Luxburg, U. (2007). A tutorial on spectral clustering. "
+        "Statistics and Computing, 17(4), 395–416.",
+        "Belkin, M., & Niyogi, P. (2003). Laplacian eigenmaps for "
+        "dimensionality reduction and data representation. Neural "
+        "Computation, 15(6), 1373–1396.",
+        "Zachary, W. W. (1977). An information flow model for "
+        "conflict and fission in small groups. Journal of "
+        "Anthropological Research, 33(4), 452–473.",
+        "Schwenk, A. J. (1973). Almost all trees are cospectral. In "
+        "New Directions in the Theory of Graphs (pp. 275–307). "
+        "Academic Press.",
+        "Gordon, C., Webb, D., & Wolpert, S. (1992). One cannot hear "
+        "the shape of a drum. Bulletin of the American Mathematical "
+        "Society, 27(1), 134–138.",
+        "Coulson, C. A. (1940). The electronic structure of some "
+        "polyenes and aromatic molecules. Proceedings of the Royal "
+        "Society A, 169, 413–428.",
+        "Mohar, B. (1991). The Laplacian spectrum of graphs. In Y. "
+        "Alavi et al. (Eds.), Graph Theory, Combinatorics, and "
+        "Applications (Vol. 2, pp. 871–898). Wiley.",
+        "Godsil, C., & Royle, G. (2001). Algebraic Graph Theory. "
+        "Graduate Texts in Mathematics, Vol. 207. Springer.",
     ]
-    for line in code_lines:
+
+    for i, ref in enumerate(refs, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Inches(0.4)
-        p.paragraph_format.space_after = Pt(0)
-        run = p.add_run(line)
-        run.font.name = "Courier New"
-        run.font.size = Pt(11)
-
-    add_image(doc, "fig6_ford_fulkerson_flowchart.png", width_inches=4.6,
-              caption="Figure 6.1 — Flowchart representation of the "
-                      "Ford–Fulkerson method.")
-
-    add_heading(doc, "7.3 Worked Example (Step-by-Step)", level=2)
-    add_paragraph(doc,
-        "Let us run Ford–Fulkerson on the network of Figure 1.1. We "
-        "shall always pick augmenting paths greedily, in the order in "
-        "which they are encountered by a depth-first search.")
-    add_paragraph(doc, "Iteration 1.", bold=True)
-    add_paragraph(doc,
-        "Starting from the zero flow, the residual graph coincides with "
-        "G itself. A first augmenting path is s → a → c → t, with "
-        "bottleneck δ = min(10, 5, 10) = 5. We push 5 units of flow "
-        "along this path, raising |f| from 0 to 5.")
-    add_paragraph(doc, "Iteration 2.", bold=True)
-    add_paragraph(doc,
-        "After updating the residual graph we discover a second "
-        "augmenting path, s → b → d → t, with bottleneck "
-        "δ = min(8, 10, 7) = 7. Pushing 7 units along this path takes "
-        "|f| from 5 to 12.")
-    add_paragraph(doc, "Iteration 3.", bold=True)
-    add_paragraph(doc,
-        "The remaining residual graph contains the path "
-        "s → b → c → t with bottleneck δ = min(1, 7, 5) = 1. After "
-        "augmenting we obtain |f| = 13.")
-    add_paragraph(doc, "Iteration 4 (termination).", bold=True)
-    add_paragraph(doc,
-        "At this point the residual graph no longer contains a path "
-        "from s to t. By Theorem 5.2 the current flow is maximum and "
-        "its value is |f*| = 13. The corresponding minimum cut is "
-        "(S*, T*) with S* = {s, a, b} and T* = {c, d, t}, whose "
-        "capacity is c(S*, T*) = 5 + 7 + 1 = 13 — confirming that "
-        "max-flow equals min-cut.")
-
-    add_image(doc, "fig9_step_by_step.png", width_inches=6.4,
-              caption="Figure 9.1 — Step-by-step execution of Ford–Fulkerson "
-                      "on the example network. Red arcs indicate the augmenting "
-                      "path used in each step. The maximum flow is 13.")
-
-    add_heading(doc, "7.4 Correctness", level=2)
-    add_paragraph(doc,
-        "Correctness of Ford–Fulkerson is exactly Theorem 5.2: when the "
-        "while-loop terminates there is no augmenting path in Gf, hence "
-        "by the equivalence theorem the current flow is maximum and the "
-        "set S of vertices reachable from s in Gf yields a minimum cut.")
-    add_paragraph(doc,
-        "On the assumption that capacities are integral (or rational, "
-        "after scaling), each iteration increases the flow by at least "
-        "one unit, so the loop must terminate in at most |f*| iterations. "
-        "When capacities are real numbers, however, Ford–Fulkerson can "
-        "fail to terminate; the famous example of Zwick (1995) shows a "
-        "small network with irrational capacities on which a poorly "
-        "chosen sequence of augmenting paths converges to a flow value "
-        "strictly less than the true maximum.")
-
-    add_heading(doc, "7.5 Time Complexity", level=2)
-    add_paragraph(doc,
-        "If F denotes the value of the maximum flow and capacities are "
-        "integers, every iteration of Ford–Fulkerson does O(m) work to "
-        "find an augmenting path (using DFS or BFS) and at most F "
-        "iterations are needed. The overall running time is therefore")
-    add_equation_block(doc, "T(n, m, F)  =  O(m · F).")
-    add_paragraph(doc,
-        "This bound is pseudo-polynomial: it depends on the magnitude of "
-        "F rather than only on n and m. To remove the dependence on F we "
-        "need a smarter rule for selecting augmenting paths, leading us "
-        "naturally to the Edmonds–Karp algorithm.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 8. EDMONDS-KARP
-    # ==================================================================
-    add_heading(doc, "8. The Edmonds–Karp Algorithm", level=1)
-
-    add_heading(doc, "8.1 Why Choose Shortest Augmenting Paths?", level=2)
-    add_paragraph(doc,
-        "Edmonds and Karp (1972) proved that if at every iteration of "
-        "Ford–Fulkerson we choose a shortest augmenting path — that is, "
-        "the path with the fewest arcs — then the algorithm always "
-        "terminates after a polynomial number of iterations, regardless "
-        "of the magnitude of the capacities and even when the capacities "
-        "are irrational.")
-    add_paragraph(doc,
-        "The shortest path can be found in O(m) time by performing a "
-        "breadth-first search (BFS) from the source on the residual "
-        "graph. The resulting variant of Ford–Fulkerson is what we call "
-        "the Edmonds–Karp algorithm.")
-
-    add_heading(doc, "8.2 BFS-Based Augmentation", level=2)
-    add_paragraph(doc,
-        "The key technical observation that drives the analysis is that "
-        "the BFS-distance from s to any vertex v in the residual graph "
-        "never decreases as the algorithm proceeds. This monotonicity "
-        "implies that any specific arc can disappear from the residual "
-        "graph (saturated and then released) at most O(n) times, and "
-        "since there are O(m) arcs in total the algorithm performs at "
-        "most O(n · m) augmentations.")
-
-    add_image(doc, "fig8_edmonds_karp_bfs.png", width_inches=6.0,
-              caption="Figure 8.1 — Breadth-first level graph from s used by the "
-                      "Edmonds–Karp algorithm. Vertices are layered by their "
-                      "BFS-distance from s.")
-
-    add_heading(doc, "8.3 Polynomial Bound O(V·E²)", level=2)
-    add_paragraph(doc, "Combining the bound on the number of augmentations with the O(m) cost of one BFS call, we obtain")
-    add_equation_block(doc, "T(n, m)  =  O(n · m · m)  =  O(n m²).")
-    add_paragraph(doc,
-        "In the standard CLRS notation this is written O(V·E²). It is "
-        "strongly polynomial — the running time depends only on the "
-        "size of the graph, not on the magnitudes of the capacities. "
-        "Although faster algorithms exist (notably Dinic's), "
-        "Edmonds–Karp is often used in practice because of its "
-        "simplicity and because, on most realistic instances, it "
-        "performs significantly better than the worst-case bound "
-        "suggests.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 9. OTHER ALGORITHMS
-    # ==================================================================
-    add_heading(doc, "9. Other Algorithms (Brief Survey)", level=1)
-
-    add_heading(doc, "9.1 Dinic's Algorithm", level=2)
-    add_paragraph(doc,
-        "Dinic's algorithm (1970) refines the Edmonds–Karp idea by "
-        "computing not just one shortest augmenting path per iteration "
-        "but a so-called blocking flow inside the BFS level graph. A "
-        "blocking flow saturates at least one arc on every path of the "
-        "level graph. Using a careful linked-list implementation, "
-        "Dinic's algorithm runs in O(n²·m) time, which is asymptotically "
-        "better than Edmonds–Karp on dense graphs and best suited for "
-        "unit-capacity networks where it achieves O(m · √n).")
-
-    add_heading(doc, "9.2 Push–Relabel Method", level=2)
-    add_paragraph(doc,
-        "The push–relabel family of algorithms, introduced by Goldberg "
-        "and Tarjan in 1988, abandons the search for augmenting paths "
-        "altogether. Instead it maintains a function called the "
-        "preflow that may temporarily violate flow conservation, "
-        "together with a height label on every vertex. Two local "
-        "operations — push (move excess flow downhill) and relabel "
-        "(raise a vertex's height when no admissible neighbour exists) — "
-        "are applied repeatedly until a valid maximum flow remains. The "
-        "best variant, FIFO push–relabel, runs in O(n³) time, while the "
-        "highest-label rule attains O(n² · √m).")
-
-    add_heading(doc, "9.3 Comparison Table", level=2)
-
-    table = doc.add_table(rows=1, cols=4)
-    table.style = "Light Grid Accent 1"
-    hdr = table.rows[0].cells
-    headings = ["Algorithm", "Year", "Time complexity", "Strategy"]
-    for i, h in enumerate(headings):
-        hdr[i].text = h
-        for run in hdr[i].paragraphs[0].runs:
-            run.bold = True
-            run.font.name = "Times New Roman"
-            run.font.size = Pt(12)
-
-    rows = [
-        ("Ford–Fulkerson",   "1956", "O(m · F)",       "Any augmenting path (DFS)"),
-        ("Edmonds–Karp",     "1972", "O(n · m²)",      "Shortest augmenting path (BFS)"),
-        ("Dinic",            "1970", "O(n² · m)",      "Blocking flows in level graph"),
-        ("Push–Relabel (FIFO)", "1988", "O(n³)",       "Preflow + height labels"),
-        ("Push–Relabel (Highest-label)", "1988", "O(n² · √m)", "Preflow + height labels"),
-        ("Orlin",           "2013", "O(n · m)",       "Compact networks"),
-    ]
-    for r in rows:
-        cells = table.add_row().cells
-        for i, val in enumerate(r):
-            cells[i].text = val
-            for para in cells[i].paragraphs:
-                for run in para.runs:
-                    run.font.name = "Times New Roman"
-                    run.font.size = Pt(11)
-
-    add_paragraph(doc,
-        "In practice the choice of algorithm is dictated by the "
-        "structure of the input graph: for sparse and unit-capacity "
-        "networks Dinic's algorithm is hard to beat, while for dense "
-        "and highly weighted networks the highest-label push–relabel is "
-        "often the method of choice in modern competitive software.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 10. APPLICATIONS
-    # ==================================================================
-    add_heading(doc, "10. Applications of Network Flow", level=1)
-
-    add_heading(doc, "10.1 Bipartite Matching", level=2)
-    add_paragraph(doc,
-        "A bipartite matching problem asks whether the elements of two "
-        "disjoint sets — say workers and jobs — can be paired off so "
-        "that compatible pairs are matched. By introducing a super-source "
-        "s connected to every worker with unit capacity and a super-sink "
-        "t connected to every job, again with unit capacity, the "
-        "bipartite-matching question reduces to a maximum-flow problem.")
-
-    add_image(doc, "fig7_bipartite_matching.png", width_inches=6.2,
-              caption="Figure 7.1 — A bipartite matching reduced to a maximum-flow "
-                      "problem. Green edges represent a perfect matching.")
-
-    add_paragraph(doc,
-        "Because all capacities are 1, the maximum flow corresponds "
-        "exactly to a maximum matching. By the Max-Flow Min-Cut "
-        "Theorem, the minimum vertex cover (the smallest set of "
-        "workers and jobs that touches every edge) has the same size as "
-        "the maximum matching — this is the classical König's theorem.")
-
-    add_heading(doc, "10.2 Project Selection / Image Segmentation", level=2)
-    add_paragraph(doc,
-        "Suppose a company has a list of potential projects with "
-        "associated profits (positive or negative) and dependencies "
-        "between them. The goal is to choose a subset of projects "
-        "that maximises total profit subject to all dependencies being "
-        "satisfied. By building a suitable flow network and computing a "
-        "minimum cut, one can solve the project-selection problem in "
-        "polynomial time. A closely related model is used in "
-        "computer-vision image segmentation, where the minimum cut "
-        "separates the foreground pixels from the background.")
-
-    add_heading(doc, "10.3 Transportation and Logistics", level=2)
-    add_paragraph(doc,
-        "The original motivation for network flows was the routing of "
-        "freight through a transportation network. The shipping company "
-        "models depots and customers as vertices, transport links as "
-        "arcs, and the tonnage that each link can carry per day as "
-        "capacities. Solving the maximum-flow problem reveals how much "
-        "merchandise can be delivered between two key cities every day, "
-        "and the minimum cut identifies the bottleneck links whose "
-        "expansion would relieve the system the most.")
-
-    add_image(doc, "fig10_application.png", width_inches=6.2,
-              caption="Figure 10.1 — A real-world water-distribution network. "
-                      "Capacities are given in mega-litres per day. The maximum flow "
-                      "from the treatment plant to the city sink represents the "
-                      "system's daily delivery capacity.")
-
-    add_heading(doc, "10.4 Computer Networks and the Internet", level=2)
-    add_paragraph(doc,
-        "Modern computer networks consist of hundreds of millions of "
-        "routers and links. To deliver large data files (for example "
-        "high-definition video streams), the network must allocate "
-        "bandwidth between sender and receiver. Each link of the "
-        "Internet has a maximum throughput, which we can model as a "
-        "capacity. The maximum-flow problem then becomes the problem of "
-        "computing the maximum data rate that can be sustained between "
-        "two endpoints. The minimum cut indicates which links would "
-        "first become congested as the demand grows; this insight is "
-        "used by Internet Service Providers to plan upgrades.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 11. SOLVED NUMERICAL PROBLEMS
-    # ==================================================================
-    add_heading(doc, "11. Solved Numerical Problems", level=1)
-
-    add_heading(doc, "Problem 11.1", level=2)
-    add_paragraph(doc,
-        "Consider the network of Figure 1.1. Determine its maximum flow "
-        "and exhibit a minimum cut of equal capacity.")
-    add_paragraph(doc, "Solution.", bold=True)
-    add_paragraph(doc,
-        "Running the Ford–Fulkerson method (Section 7.3) we obtain a "
-        "maximum flow of value 13 with the assignment shown in the last "
-        "panel of Figure 9.1. Taking the set S of vertices reachable "
-        "from s in the final residual graph, we get S = {s, a, b} and "
-        "T = {c, d, t}. The cut (S, T) consists of the arcs (a, c), "
-        "(b, c) and (b, d), with capacities 5, 7 and 1 respectively, "
-        "giving total capacity 13 as predicted by the Max-Flow Min-Cut "
-        "Theorem.")
-
-    add_heading(doc, "Problem 11.2", level=2)
-    add_paragraph(doc,
-        "A factory produces three different products P1, P2, P3 in "
-        "quantities 8, 5 and 7 respectively. Three customers C1, C2, C3 "
-        "request 6, 7 and 7 units. Direct shipments are restricted by "
-        "the capacities given in the table below. Find the maximum "
-        "amount the factory can ship.")
-
-    table = doc.add_table(rows=4, cols=4)
-    table.style = "Light Grid Accent 1"
-    headers = ["", "C1", "C2", "C3"]
-    cap_table = [
-        ("P1", "5", "3", "4"),
-        ("P2", "2", "4", "1"),
-        ("P3", "1", "3", "5"),
-    ]
-    for j, h in enumerate(headers):
-        table.rows[0].cells[j].text = h
-        for run in table.rows[0].cells[j].paragraphs[0].runs:
-            run.bold = True
-            run.font.name = "Times New Roman"
-            run.font.size = Pt(12)
-    for i, row in enumerate(cap_table, start=1):
-        for j, v in enumerate(row):
-            table.rows[i].cells[j].text = v
-            for run in table.rows[i].cells[j].paragraphs[0].runs:
-                run.font.name = "Times New Roman"
-                run.font.size = Pt(11)
-
-    add_paragraph(doc, "Solution.", bold=True)
-    add_paragraph(doc,
-        "We construct a flow network with a super-source s connected to "
-        "P1, P2, P3 with capacities 8, 5 and 7; the inter-edges have the "
-        "capacities given in the table; and C1, C2, C3 are connected to "
-        "a super-sink t with capacities 6, 7 and 7. Running "
-        "Edmonds–Karp on this network we obtain a maximum flow of value "
-        "17, achieved (for instance) by the assignments")
-    add_bullets(doc, [
-        "P1 → C1 = 5,  P1 → C2 = 3,  P1 → C3 = 0",
-        "P2 → C1 = 1,  P2 → C2 = 3,  P2 → C3 = 1",
-        "P3 → C1 = 0,  P3 → C2 = 1,  P3 → C3 = 4",
-    ])
-    add_paragraph(doc,
-        "Total shipped = 17 units. The minimum cut consists of all "
-        "arcs leaving {s, P1, P2, P3} ∪ {C2}: a careful inspection "
-        "shows that its capacity is also 17, in agreement with the "
-        "Max-Flow Min-Cut Theorem.")
-
-    add_heading(doc, "Problem 11.3", level=2)
-    add_paragraph(doc,
-        "An airline must assign 4 pilots to 4 flight legs. Pilot i can "
-        "fly the legs listed in the set Li:")
-    add_bullets(doc, [
-        "L1 = {f1, f2}",
-        "L2 = {f1, f3}",
-        "L3 = {f2, f4}",
-        "L4 = {f3, f4}",
-    ])
-    add_paragraph(doc, "Find a perfect assignment.")
-    add_paragraph(doc, "Solution.", bold=True)
-    add_paragraph(doc,
-        "The compatibility relation defines a bipartite graph between "
-        "pilots and flights. Adding a super-source connected to every "
-        "pilot with unit capacity, a super-sink connected from every "
-        "flight with unit capacity, and using unit capacities on the "
-        "compatibility arcs yields the network displayed in Figure 7.1. "
-        "A maximum flow of value 4 corresponds to the perfect matching")
-    add_bullets(doc, [
-        "L1 ↦ f1,  L2 ↦ f3,  L3 ↦ f2,  L4 ↦ f4.",
-    ])
-    add_paragraph(doc,
-        "By the Max-Flow Min-Cut Theorem, since |f| = 4 = number of "
-        "pilots, every pilot is assigned and every flight is covered "
-        "exactly once, giving the desired feasible roster.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 12. CONCLUSION
-    # ==================================================================
-    add_heading(doc, "12. Conclusion", level=1)
-    add_paragraph(doc,
-        "Network flow theory occupies a central place in modern "
-        "Discrete Mathematics. Starting from the very simple-looking "
-        "question of how much fluid we can route through a system of "
-        "pipes, we have arrived at a powerful framework that unifies "
-        "transportation, communication, scheduling, matching, and "
-        "computer-vision problems under a single algorithmic umbrella. "
-        "The Max-Flow Min-Cut Theorem, established in Chapter 5, is "
-        "the conceptual backbone of the entire theory: it relates an "
-        "optimisation problem (maximum flow) to a structural one "
-        "(minimum cut) and provides the certificate of optimality that "
-        "every algorithm exploits.")
-    add_paragraph(doc,
-        "On the algorithmic side we examined the Ford–Fulkerson method "
-        "and its refinements, including the Edmonds–Karp algorithm "
-        "with its strongly polynomial bound of O(V·E²), Dinic's "
-        "algorithm with its blocking-flow strategy, and the modern "
-        "push–relabel approach. We saw that the choice of an "
-        "augmenting-path rule has dramatic consequences for both "
-        "termination and speed; this is a vivid illustration of the "
-        "general principle that algorithm design is often about "
-        "choosing the right local rule at each step.")
-    add_paragraph(doc,
-        "The applications surveyed in Chapter 10 — bipartite matching, "
-        "project selection, transportation, and Internet routing — "
-        "show that the theory is far from a mere academic curiosity. "
-        "Indeed, a remarkable proportion of practical optimization "
-        "problems can be reduced to a maximum-flow computation, and "
-        "this versatility is one of the reasons the topic continues to "
-        "occupy a prominent position in undergraduate discrete-math "
-        "and operations-research courses.")
-    add_paragraph(doc,
-        "Looking forward, several active research directions go beyond "
-        "the classical setting: maximum flows in dynamic graphs, where "
-        "edges appear and disappear over time; multi-commodity flows, "
-        "where several types of material must share the network; and "
-        "approximate flows in graphs of size so large that exact "
-        "algorithms are infeasible. In all of these the Max-Flow "
-        "Min-Cut Theorem continues to provide the conceptual "
-        "compass, even if its precise statement must be adapted to the "
-        "new context.")
-
-    page_break(doc)
-
-    # ==================================================================
-    # 13. REFERENCES
-    # ==================================================================
-    add_heading(doc, "13. References", level=1)
-    refs = [
-        "Ahuja, R. K., Magnanti, T. L., & Orlin, J. B. (1993). Network "
-        "Flows: Theory, Algorithms, and Applications. Prentice Hall.",
-        "Cormen, T. H., Leiserson, C. E., Rivest, R. L., & Stein, C. "
-        "(2009). Introduction to Algorithms (3rd ed.). MIT Press. "
-        "[Chapter 26 — Maximum Flow.]",
-        "Diestel, R. (2017). Graph Theory (5th ed.). Springer.",
-        "Edmonds, J., & Karp, R. M. (1972). Theoretical improvements "
-        "in algorithmic efficiency for network flow problems. Journal "
-        "of the ACM, 19(2), 248–264.",
-        "Ford, L. R., & Fulkerson, D. R. (1956). Maximal flow through "
-        "a network. Canadian Journal of Mathematics, 8, 399–404.",
-        "Goldberg, A. V., & Tarjan, R. E. (1988). A new approach to "
-        "the maximum-flow problem. Journal of the ACM, 35(4), 921–940.",
-        "Grimaldi, R. P. (2003). Discrete and Combinatorial "
-        "Mathematics: An Applied Introduction (5th ed.). Pearson. "
-        "[Section on Network Flows.]",
-        "Kleinberg, J., & Tardos, É. (2006). Algorithm Design. "
-        "Pearson Addison Wesley. [Chapter 7 — Network Flow.]",
-        "Kolman, B., Busby, R. C., & Ross, S. C. (2018). Discrete "
-        "Mathematical Structures (6th ed.). Pearson. "
-        "[Chapter on Topics in Graph Theory — Transport Networks.]",
-        "Rosen, K. H. (2018). Discrete Mathematics and its "
-        "Applications (8th ed.). McGraw-Hill. [Chapter 10 — Graphs.]",
-        "Schrijver, A. (2003). Combinatorial Optimization: "
-        "Polyhedra and Efficiency. Springer.",
-        "West, D. B. (2001). Introduction to Graph Theory (2nd ed.). "
-        "Prentice Hall.",
-    ]
-    for i, r in enumerate(refs, 1):
-        p = doc.add_paragraph()
-        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.first_line_indent = Inches(-0.4)
+        p.paragraph_format.space_after = Pt(4)
         p.paragraph_format.line_spacing = 1.15
-        run = p.add_run(f"[{i}]  {r}")
+        run = p.add_run(f"[{i}] ")
+        run.bold = True
         run.font.name = "Times New Roman"
         run.font.size = Pt(12)
+        run2 = p.add_run(ref)
+        run2.font.name = "Times New Roman"
+        run2.font.size = Pt(12)
 
-    # ==================================================================
-    # SAVE
-    # ==================================================================
+    # Save
     doc.save(OUTPUT)
-    print(f"Saved {OUTPUT}")
-    print(f"File size: {os.path.getsize(OUTPUT) / 1024:.1f} KB")
+    print(f"\nDocument written to: {OUTPUT}")
 
 
 if __name__ == "__main__":
